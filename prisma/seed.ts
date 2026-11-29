@@ -3,6 +3,8 @@ import { Prisma, PrismaClient } from '@prisma/client';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { hashPassword } from '../apps/api/src/auth/password.js';
 import {
+  addAcceptedVariant,
+  addReverseVariant,
   createCards,
   currentVersionId,
   type NewCard,
@@ -27,15 +29,28 @@ const SEED_DECK_IDS = [
   'seed-deck-programming',
 ];
 
+// Decks for checking the study screen on a phone, which `--phone-only`
+// seeds alone (`pnpm db:seed:phone`), leaving the other seed decks as they
+// are
+const PHONE_DECK_IDS = [
+  'seed-deck-phone-check',
+  'seed-deck-phone-check-both-ways',
+];
+const phoneOnly = process.argv.includes('--phone-only');
+
 async function createDeckWithCards(
   deckId: string,
   userId: string,
   name: string,
   description: string,
   cards: NewCard[],
+  options: Pick<
+    Prisma.DeckUncheckedCreateInput,
+    'reversible' | 'forwardLabel' | 'reverseLabel'
+  > = {},
 ) {
   const deck = await prisma.deck.create({
-    data: { id: deckId, name, description, userId },
+    data: { id: deckId, name, description, userId, ...options },
   });
   // Each card with its progress, together
   const createdCards = await prisma.$transaction((tx) =>
@@ -56,6 +71,139 @@ function answeringCurrentVersions(attempts: AttemptInput[]) {
   );
 }
 
+/**
+ * Two decks for checking the study screen on a phone, every card NEW, so a
+ * session or Today's Review reaches them all. Fronts run from one word to
+ * too long for the 3:2 card at text-base (#142); answers from short to long,
+ * with several Canonical Answers, Accepted Variants and accents; scripts
+ * other than Latin; a word too long for a line. Answer a few wrong to see a
+ * missed card's back.
+ */
+async function seedPhoneDecks(userId: string) {
+  await prisma.deck.deleteMany({ where: { id: { in: PHONE_DECK_IDS } } });
+
+  const phoneCheck = await createDeckWithCards(
+    'seed-deck-phone-check',
+    userId,
+    'Phone Check',
+    'Cards for checking the study screen on a phone: every length of front and answer, accents, other scripts',
+    [
+      // Short: the keyboard should stay open from one to the next (#143)
+      { front: 'Ciao', canonicalAnswers: ['Hello'] },
+      { front: '7 × 8', canonicalAnswers: ['56'] },
+      // One line, then two
+      {
+        front: 'What is the capital of Australia?',
+        canonicalAnswers: ['Canberra'],
+      },
+      {
+        front: 'Which planet in our solar system has the most moons?',
+        canonicalAnswers: ['Saturn'],
+      },
+      // About 95 characters: stepped down, the longest that fits the 3:2
+      // card at 320px
+      {
+        front:
+          'Fill in: Domani mattina, prima di andare al lavoro, devo ___ il cane al parco qui vicino (take)',
+        canonicalAnswers: ['portare'],
+      },
+      // About 127: text-xl at 390px; the longest that fits at 375px
+      {
+        front:
+          'Fill in: Ieri pomeriggio, dopo la lunga riunione in ufficio, Marco ha ___ la sua vecchia macchina a un collega di lavoro (sold)',
+        canonicalAnswers: ['venduto'],
+      },
+      // About 160: text-base at 390px, 1px too tall at 375px
+      {
+        front:
+          'Fill in: Quando siamo arrivati alla stazione centrale di Milano, il treno regionale per Bergamo era già ___ da almeno dieci minuti, così abbiamo aspettato (left)',
+        canonicalAnswers: ['partito'],
+      },
+      // Too long for the card at text-base on any phone: the card grows
+      {
+        front:
+          'Fill in: La settimana scorsa, mentre aspettavamo che smettesse di piovere sotto il portico della vecchia chiesa in piazza, mia sorella mi ha finalmente ___ perché aveva deciso di lasciare il suo lavoro in banca e trasferirsi in campagna (told)',
+        canonicalAnswers: ['raccontato'],
+      },
+      // One word too long for a line
+      {
+        front: 'Donaudampfschifffahrtsgesellschaftskapitän',
+        canonicalAnswers: ['Danube steamship company captain'],
+      },
+      // A long answer, on the back's anchor line
+      {
+        front: 'What is the first law of thermodynamics?',
+        canonicalAnswers: [
+          'Energy cannot be created or destroyed, only changed from one form to another',
+        ],
+      },
+      // Several Canonical Answers, the others shown on the back
+      {
+        front: 'Name a primary colour of paint',
+        canonicalAnswers: ['Red', 'Yellow', 'Blue'],
+      },
+      // Accents: typed without them, an Accent Mismatch
+      {
+        front: 'What is the capital of Brazil?',
+        canonicalAnswers: ['Brasília'],
+      },
+      {
+        front: 'How are you? (Spanish, informal)',
+        canonicalAnswers: ['¿Cómo estás?'],
+      },
+      // An Accepted Variant, added below
+      {
+        front: 'The colour between black and white',
+        canonicalAnswers: ['Grey'],
+      },
+      // Other scripts, one right to left, and an emoji
+      { front: 'ありがとう', canonicalAnswers: ['Thank you'] },
+      { front: 'नमस्ते', canonicalAnswers: ['Hello'] },
+      { front: 'شكرا جزيلا', canonicalAnswers: ['Thank you very much'] },
+      { front: '🍕', canonicalAnswers: ['Pizza'] },
+    ],
+  );
+  const grey = phoneCheck.cards.find((card) =>
+    card.front.startsWith('The colour'),
+  )!;
+  await addAcceptedVariant(prisma, {
+    canonicalAnswerId: grey.canonicalAnswers[0].id,
+    text: 'Gray',
+  });
+
+  // Reversible, its Direction Labels at the 40 characters allowed (#145)
+  // and its name long, for the title card and Today's Review's deck name
+  const bothWays = await createDeckWithCards(
+    'seed-deck-phone-check-both-ways',
+    userId,
+    'Phone Check Both Ways: Italian everyday phrases',
+    'A Reversible Deck for checking Study Directions on a phone',
+    [
+      { front: 'Buongiorno', canonicalAnswers: ['Good morning'] },
+      { front: 'Per favore', canonicalAnswers: ['Please'] },
+      {
+        front: 'Perché è così difficile trovare parcheggio in città?',
+        canonicalAnswers: ['Why is it so hard to find parking in town?'],
+      },
+      {
+        front:
+          'Mi può dire a che ora parte l’ultimo treno per Firenze stasera?',
+        canonicalAnswers: [
+          'Can you tell me what time the last train to Florence leaves tonight?',
+        ],
+      },
+      { front: 'Città', canonicalAnswers: ['City', 'Town'] },
+    ],
+    {
+      reversible: true,
+      forwardLabel: 'An Italian phrase to its English meaning',
+      reverseLabel: 'From the English meaning back to Italian',
+    },
+  );
+  const citta = bothWays.cards.find((card) => card.front === 'Città')!;
+  await addReverseVariant(prisma, { cardId: citta.id, text: 'Citta' });
+}
+
 async function main() {
   const passwordHash = await hashPassword('password');
 
@@ -71,6 +219,11 @@ async function main() {
   });
 
   console.log(`Seeded user: ${user.email} (${user.id}) — password: "password"`);
+
+  if (phoneOnly) {
+    await seedPhoneDecks(user.id);
+    return;
+  }
 
   // Clean up only known seed decks for idempotent re-runs
   await prisma.deck.deleteMany({
@@ -350,6 +503,8 @@ async function main() {
   console.log(
     'Seeded study session 3: Spanish Vocabulary (completed, several misses)',
   );
+
+  await seedPhoneDecks(user.id);
 
   console.log('\nSeed complete! Log in with: dev@example.com / password');
 }
