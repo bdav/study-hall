@@ -10,7 +10,7 @@ What the app does, area by area, is in `docs/features.md`; the plans and decisio
 
 ## Implementation Order
 
-**Completed: 14/29 planned issues**
+**Completed: 14/37 planned issues**
 
 When picking the next ticket, work the first unchecked ticket in this list whose blockers are all closed. Check a ticket's box in the commit that closes it, and update the completed count above to match the boxes. The issue's state on GitHub is the truth: when a box disagrees with it, fix the box. Checked tickets are cleared out now and then, last on 2026-11-09, and earlier work is in closed issues and git history.
 
@@ -35,6 +35,14 @@ A line marked "stop and ask" is a design, triage or setup session with the maint
    - [ ] #144 Fit dialogs and the Tutor's drawer above a phone's keyboard
    - [ ] #145 Ask for Direction Labels the AI can keep within 40 characters
    - [ ] #146 Restyle the grade pills to sit calmly on the ocean background (ask the maintainer its open questions before building)
+   - [ ] #147 Stop a phone capitalising and correcting a typed answer
+   - [ ] #148 Push what's below a study card down when its back grows
+   - [ ] #149 Fit a long answer in the study card's 3:2 shape
+   - [ ] #150 Show the answer the learner matched on the card's back
+   - [ ] #151 Show the whole Direction Label in Today's Review, whatever the deck's name
+   - [ ] #152 Fit a long typed answer in the answer box
+   - [ ] #153 Turn the card over by tapping its cut-off front
+   - [ ] #154 Keep the study screen clear of Safari's bars on a phone
 2. Courses
    - [ ] #100 Refuse answers to an earlier Lesson Version's exercises
    - [ ] #101 Lesson Version view: render a version apart from the lesson around it
