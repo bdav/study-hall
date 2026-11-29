@@ -1021,18 +1021,22 @@ function StudyScreen({
     cardAreaRef.current?.scrollIntoView({ block: 'start' });
   }, []);
   // As the keyboard opens, not as the room left changes with Safari's
-  // toolbar while the page is dragged
+  // toolbar while the page is dragged; and as a card is graded with the
+  // keyboard kept open (#143), when it grows back to its own shape
   const isFitted = fitRoom !== undefined;
-  useLayoutEffect(() => {
-    if (isFitted) alignCard();
-  }, [isFitted, alignCard]);
-  // Safari goes on scrolling the page for a moment as its keyboard opens
-  // or closes, so once it stops the card is lined up again, the graded one
-  // too, keeping it in place from card to card. Past that, or once the
-  // learner drags the page, their own scrolling is left alone
   const keepsCardInPlace =
     keptKeyboardSpace !== null && !!displayCard && !isEditing;
   const isKeyboardOpen = keyboardRoom !== null;
+  const isGradedWithKeyboardOpen =
+    isGraded && isKeyboardOpen && keepsCardInPlace;
+  useLayoutEffect(() => {
+    if (isFitted || isGradedWithKeyboardOpen) alignCard();
+  }, [isFitted, isGradedWithKeyboardOpen, alignCard]);
+  // Safari goes on scrolling the page for a moment as its keyboard opens
+  // or closes, and as an answer takes the keyboard it holds open, so once
+  // it stops the card is lined up again, the graded one too, keeping it in
+  // place from card to card. Past that, or once the learner drags the
+  // page, their own scrolling is left alone
   useEffect(() => {
     const viewport = window.visualViewport;
     if (!keepsCardInPlace || !viewport) return;
@@ -1057,7 +1061,7 @@ function StudyScreen({
       window.removeEventListener('touchmove', onDrag);
       clearTimeout(timer);
     };
-  }, [keepsCardInPlace, isKeyboardOpen, alignCard]);
+  }, [keepsCardInPlace, isKeyboardOpen, isAnswering, alignCard]);
   // An answered card keeps the side it shows; an unanswered one has no back
   // outside edit mode
   const editorShowsBack = displayResult
@@ -1153,11 +1157,37 @@ function StudyScreen({
   const holdsKeyboard = () =>
     !!keyboardHoldRef.current &&
     document.activeElement === keyboardHoldRef.current;
+  // On a phone the keyboard stays open from card to card (#143), as each
+  // time it opens Safari moves its view while it animates in, showing
+  // what's above the card. The answer, as it goes once graded, hands it to
+  // the stand-in, whose return presses Next, and the next card's answer
+  // takes it over. Taps on the submit arrow, "I don't know" and Next leave
+  // focus where it is. On a tablet, from sm, focus moves as with a mouse
+  const keepsKeyboardOpen = isTouchScreen && isPhone;
+  const keepsKeyboardOpenRef = useRef(keepsKeyboardOpen);
   useEffect(() => {
-    if (!view.starting && !isAnswering && holdsKeyboard()) {
+    keepsKeyboardOpenRef.current = keepsKeyboardOpen;
+  }, [keepsKeyboardOpen]);
+  // While it's still there and focused: once removed, focus would fall to
+  // the page, closing the keyboard
+  const answerFieldRef = useCallback((field: HTMLInputElement) => {
+    return () => {
+      if (keepsKeyboardOpenRef.current && document.activeElement === field) {
+        keyboardHoldRef.current?.focus({ preventScroll: true });
+      }
+    };
+  }, []);
+  /** On a phone, a tap that leaves focus, and the keyboard, where they are. */
+  const keepFocusOnTap = keepsKeyboardOpen
+    ? (e: React.MouseEvent) => e.preventDefault()
+    : undefined;
+  const keyboardPressesNext = keepsKeyboardOpen && isGraded && !isEditing;
+  const mayHoldKeyboard = view.starting || isAnswering || keyboardPressesNext;
+  useEffect(() => {
+    if (!mayHoldKeyboard && holdsKeyboard()) {
       keyboardHoldRef.current?.blur();
     }
-  }, [view.starting, isAnswering]);
+  }, [mayHoldKeyboard]);
 
   useEffect(() => {
     if (!isDeckLoaded || exitingCard || isEditing || isAnswering || isOver)
@@ -1195,10 +1225,21 @@ function StudyScreen({
   // The glow says what Enter would press now (#94): the control that has
   // focus, or Next when nothing has and the page's Enter presses it
   const active = useActiveElement();
+  // A phone's own return key presses it while the stand-in holds the
+  // keyboard on a graded card, so it glows there as the submit arrow does
+  const returnPressesNext =
+    canGoForward &&
+    keyboardPressesNext &&
+    isFocusWithin(active, '[data-keyboard-hold]');
   const nextGlows =
     canGoForward &&
     (active?.id === nextId ||
       (isNothingFocused(active) && pageEnterPressesNext));
+  const nextGlowClass = returnPressesNext
+    ? ENTER_GLOW
+    : nextGlows
+      ? KEYBOARD_ENTER_GLOW
+      : '';
   const previousGlows = canGoPrevious && active?.id === previousId;
   const titleCardGlows = canStart && isFocusWithin(active, '[data-title-card]');
   const submitGlows =
@@ -1606,11 +1647,12 @@ function StudyScreen({
               ref={forwardButtonRef}
               id={nextId}
               onClick={goForward}
+              onMouseDown={keepFocusOnTap}
               disabled={!canGoForward}
               variant="ghost"
               size="icon"
               aria-label="Next"
-              className={`ml-auto md:-right-20 ${navButtonClasses} ${nextGlows ? KEYBOARD_ENTER_GLOW : ''}`}
+              className={`ml-auto md:-right-20 ${navButtonClasses} ${nextGlowClass}`}
             >
               <ChevronRight className="size-10 md:size-14" />
             </Button>
@@ -1632,6 +1674,7 @@ function StudyScreen({
               }}
             >
               <Input
+                ref={answerFieldRef}
                 id={answerId}
                 type="text"
                 value={view.answerInput}
@@ -1641,6 +1684,7 @@ function StudyScreen({
               />
               <Button
                 type="submit"
+                onMouseDown={keepFocusOnTap}
                 variant="ghost"
                 size="icon"
                 aria-label="Submit"
@@ -1666,6 +1710,7 @@ function StudyScreen({
               <button
                 type="button"
                 onClick={act.dontKnow}
+                onMouseDown={keepFocusOnTap}
                 className="touch-target cursor-pointer text-sm text-white/50 underline hover:text-white/80"
               >
                 I don't know

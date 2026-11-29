@@ -4838,6 +4838,34 @@ describe("the card kept in view above a phone's keyboard (#140)", () => {
     expect(keyboardRoom()).toBeNull();
   });
 
+  /** A phone's touch screen, below sm. */
+  function touchScreen() {
+    vi.spyOn(window, 'matchMedia').mockImplementation(
+      (query) =>
+        ({
+          matches: query === '(pointer: coarse)',
+          media: query,
+          addEventListener: () => {},
+          removeEventListener: () => {},
+        }) as unknown as MediaQueryList,
+    );
+  }
+
+  /** A tablet's touch screen, from sm, and its width matching every other query. */
+  function tabletScreen() {
+    vi.spyOn(window, 'matchMedia').mockImplementation(
+      (query) =>
+        ({
+          matches: true,
+          media: query,
+          addEventListener: () => {},
+          removeEventListener: () => {},
+        }) as unknown as MediaQueryList,
+    );
+  }
+
+  const keyboardHold = () => document.querySelector('[data-keyboard-hold]');
+
   describe('opening the keyboard as Start is tapped', () => {
     /** A start the server answers only when the test says. */
     function pendingStart() {
@@ -4855,20 +4883,6 @@ describe("the card kept in view above a phone's keyboard (#140)", () => {
       );
       return (data: typeof mockSession | null) => act(() => answer?.(data));
     }
-
-    function touchScreen() {
-      vi.spyOn(window, 'matchMedia').mockImplementation(
-        (query) =>
-          ({
-            matches: query === '(pointer: coarse)',
-            media: query,
-            addEventListener: () => {},
-            removeEventListener: () => {},
-          }) as unknown as MediaQueryList,
-      );
-    }
-
-    const keyboardHold = () => document.querySelector('[data-keyboard-hold]');
 
     it("holds the keyboard open in a stand-in field while the start waits for the server, then hands it to the first card's answer", async () => {
       setupMocksWithStartSession();
@@ -4910,17 +4924,242 @@ describe("the card kept in view above a phone's keyboard (#140)", () => {
     });
   });
 
+  describe('keeping the keyboard open from card to card (#143)', () => {
+    const nextButton = () => screen.getByRole('button', { name: 'Next' });
+    const answerField = () => screen.getByRole('textbox');
+
+    /** A session started on a phone, its first card's answer holding the keyboard. */
+    async function startOnPhone() {
+      setupMocksWithStartSession();
+      touchScreen();
+      const user = await start();
+      await waitFor(() => expect(answerField()).toHaveFocus());
+      return user;
+    }
+
+    /** Whether `element` has taken focus since this was called. */
+    function tookFocus(element: HTMLElement) {
+      let took = false;
+      element.addEventListener('focus', () => {
+        took = true;
+      });
+      return () => took;
+    }
+
+    it('hands the keyboard to the stand-in once an answer submitted by return is graded, not to Next', async () => {
+      const user = await startOnPhone();
+
+      await user.type(answerField(), '4{Enter}');
+      await findResult();
+
+      expect(document.activeElement).toBe(keyboardHold());
+      expect(nextButton()).not.toHaveFocus();
+    });
+
+    it("keeps the answer's focus as the submit arrow is tapped, then hands it to the stand-in", async () => {
+      const user = await startOnPhone();
+      await user.type(answerField(), '4');
+      const submit = screen.getByRole('button', { name: /submit/i });
+      const submitTookFocus = tookFocus(submit);
+
+      await user.click(submit);
+      await findResult();
+
+      expect(submitTookFocus()).toBe(false);
+      expect(document.activeElement).toBe(keyboardHold());
+    });
+
+    it('keeps the answer\'s focus as "I don\'t know" is tapped, then hands it to the stand-in', async () => {
+      const user = await startOnPhone();
+      const dontKnow = screen.getByRole('button', { name: "I don't know" });
+      const dontKnowTookFocus = tookFocus(dontKnow);
+
+      await user.click(dontKnow);
+      await findResult();
+
+      expect(dontKnowTookFocus()).toBe(false);
+      expect(document.activeElement).toBe(keyboardHold());
+    });
+
+    it("presses Next on return from the graded card, the next card's answer taking the keyboard", async () => {
+      const user = await startOnPhone();
+      await user.type(answerField(), '4{Enter}');
+      await findResult();
+
+      await user.keyboard('{Enter}');
+
+      expect(await screen.findByText('Capital of France?')).toBeInTheDocument();
+      await waitFor(() => expect(answerField()).toHaveFocus());
+    });
+
+    it("keeps the keyboard as the Next arrow is tapped, the next card's answer taking it", async () => {
+      const user = await startOnPhone();
+      await user.type(answerField(), '4{Enter}');
+      await findResult();
+      const nextTookFocus = tookFocus(nextButton());
+
+      await user.click(nextButton());
+
+      expect(await screen.findByText('Capital of France?')).toBeInTheDocument();
+      await waitFor(() => expect(answerField()).toHaveFocus());
+      expect(nextTookFocus()).toBe(false);
+    });
+
+    it('glows Next on the graded card as what return presses, on a touch screen too', async () => {
+      const user = await startOnPhone();
+
+      await user.type(answerField(), '4{Enter}');
+      await findResult();
+
+      expect(nextButton()).toHaveClass('animate-pulse-halo');
+      expect(nextButton()).not.toHaveClass('pointer-coarse:animate-none');
+    });
+
+    it('glows Next as it does today once the keyboard has closed', async () => {
+      const user = await startOnPhone();
+      await user.type(answerField(), '4{Enter}');
+      await findResult();
+
+      // Tapping elsewhere
+      act(() => (keyboardHold() as HTMLElement).blur());
+
+      expect(nextButton()).toHaveClass('pointer-coarse:animate-none');
+    });
+
+    it("keeps the keyboard for a missed card's Retry, letting it close on the summary after it", async () => {
+      setupMocksWithStartSession();
+      // The first card missed, coming back as a Retry at the end
+      const grades = [
+        { recallGrade: 'MISSED', retryItem: { id: 'retry-1' } },
+        { recallGrade: 'NAILED', retryItem: null },
+        { recallGrade: 'NAILED', retryItem: null },
+      ];
+      vi.mocked(trpc.study.submitAnswer.useMutation).mockReturnValue({
+        mutate: vi.fn(),
+        mutateAsync: vi.fn(({ userAnswer }: { userAnswer: string }) =>
+          Promise.resolve({ id: 'attempt-1', userAnswer, ...grades.shift() }),
+        ),
+      } as unknown as ReturnType<typeof trpc.study.submitAnswer.useMutation>);
+      touchScreen();
+      const user = await start();
+      const answerOnPhone = async (text: string) => {
+        await waitFor(() => expect(answerField()).toHaveFocus());
+        await user.type(answerField(), `${text}{Enter}`);
+        await findResult();
+        expect(document.activeElement).toBe(keyboardHold());
+      };
+      await answerOnPhone('5');
+      await user.keyboard('{Enter}');
+      await answerOnPhone('Paris');
+
+      await user.keyboard('{Enter}');
+      expect(await screen.findByText('Retry 1 of 1')).toBeInTheDocument();
+      await answerOnPhone('4');
+      await user.keyboard('{Enter}');
+
+      await screen.findByRole('heading', { name: /session complete/i });
+      expect(document.activeElement).not.toBe(keyboardHold());
+    });
+
+    it('lets the keyboard close on the summary after the last card', async () => {
+      const user = await startOnPhone();
+      await user.type(answerField(), '4{Enter}');
+      await findResult();
+      await user.keyboard('{Enter}');
+      await screen.findByText('Capital of France?');
+      await waitFor(() => expect(answerField()).toHaveFocus());
+      await user.type(answerField(), 'Paris{Enter}');
+      await findResult();
+
+      await user.keyboard('{Enter}');
+
+      await screen.findByRole('heading', { name: /session complete/i });
+      expect(document.activeElement).not.toBe(keyboardHold());
+    });
+
+    it('lets the keyboard close as the session is finished from a graded card', async () => {
+      const user = await startOnPhone();
+      await user.type(answerField(), '4{Enter}');
+      await findResult();
+
+      // A tap that leaves focus where it was
+      fireEvent.click(screen.getByRole('button', { name: /finish session/i }));
+
+      await screen.findByRole('heading', { name: /session complete/i });
+      expect(document.activeElement).not.toBe(keyboardHold());
+    });
+
+    it('lets the keyboard close as edit mode opens on a graded card', async () => {
+      const user = await startOnPhone();
+      await user.type(answerField(), '4{Enter}');
+      await findResult();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Edit card' }));
+
+      expect(document.activeElement).not.toBe(keyboardHold());
+    });
+
+    it('lets the keyboard close as the learner goes back to an earlier card', async () => {
+      const user = await startOnPhone();
+      await user.type(answerField(), '4{Enter}');
+      await findResult();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Previous' }));
+
+      await waitFor(() =>
+        expect(document.activeElement).not.toBe(keyboardHold()),
+      );
+    });
+
+    it('lines the graded card up with the keyboard still open', async () => {
+      const phone = phoneViewport();
+      const user = await startOnPhone();
+      phone.openKeyboard(340);
+      // Once the pass lining the card up as the keyboard opened is over
+      await act(() => new Promise((resolve) => setTimeout(resolve, 150)));
+      const now = performance.now();
+      vi.spyOn(performance, 'now').mockReturnValue(now + 5000);
+      const lineUps = cardLineUps();
+
+      await user.type(answerField(), '4{Enter}');
+      await findResult();
+
+      expect(lineUps.count()).toBeGreaterThan(0);
+    });
+
+    it('lines the next card up again once Safari stops scrolling the page as its answer takes the keyboard', async () => {
+      const phone = phoneViewport();
+      const user = await startOnPhone();
+      phone.openKeyboard(340);
+      await user.type(answerField(), '4{Enter}');
+      await findResult();
+      // Long after the keyboard opened
+      const now = performance.now();
+      vi.spyOn(performance, 'now').mockReturnValue(now + 5000);
+      await user.keyboard('{Enter}');
+      await screen.findByText('Capital of France?');
+      const lineUps = cardLineUps();
+
+      phone.scroll({ offsetTop: 181 });
+
+      await waitFor(() => expect(lineUps.count()).toBeGreaterThan(0));
+    });
+
+    it('moves focus to Next on a graded card on a tablet, as with a mouse', async () => {
+      setupMocksWithStartSession();
+      tabletScreen();
+      const user = await start();
+
+      await user.type(answerField(), '4{Enter}');
+      await findResult();
+
+      await waitFor(() => expect(nextButton()).toHaveFocus());
+    });
+  });
+
   it('leaves a tablet as it is with its keyboard open', async () => {
     setupMocksWithStartSession();
-    vi.spyOn(window, 'matchMedia').mockImplementation(
-      (query) =>
-        ({
-          matches: true,
-          media: query,
-          addEventListener: () => {},
-          removeEventListener: () => {},
-        }) as unknown as MediaQueryList,
-    );
+    tabletScreen();
     const phone = phoneViewport();
     await start();
 
