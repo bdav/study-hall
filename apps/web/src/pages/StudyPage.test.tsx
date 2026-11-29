@@ -7,6 +7,7 @@ import {
   within,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { StrictMode } from 'react';
 import { vi } from 'vitest';
 import type { inferRouterOutputs } from '@trpc/server';
 import type { AppRouter } from 'api/app';
@@ -158,21 +159,33 @@ function findResult() {
   });
 }
 
-function renderStudyPage(deckId = 'deck-1') {
+/** An error from the API, as the client gets it. */
+const apiError = (code: string, message: string) =>
+  new TRPCClientError(message, {
+    result: { error: { data: { code } } },
+  } as unknown as ConstructorParameters<typeof TRPCClientError>[1]);
+
+/**
+ * The study page for a deck; `strict` in StrictMode, as the dev server
+ * renders it, attaching and detaching refs and effects an extra time.
+ */
+function renderStudyPage(deckId = 'deck-1', { strict = false } = {}) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
-
-  return render(
+  const page = (
     <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={[`/decks/${deckId}`]}>
         <Routes>
           <Route path="/decks/:deckId" element={<StudyPage />} />
         </Routes>
       </MemoryRouter>
-    </QueryClientProvider>,
-    { wrapper: TooltipProvider },
+    </QueryClientProvider>
   );
+
+  return render(strict ? <StrictMode>{page}</StrictMode> : page, {
+    wrapper: TooltipProvider,
+  });
 }
 
 function setupMocksWithStartSession(resultOverride?: 'correct' | 'incorrect') {
@@ -3668,12 +3681,6 @@ describe('a reversible deck (#82)', () => {
       } as unknown as ReturnType<typeof trpc.study.submitAnswer.useMutation>);
     }
 
-    /** An error from the API, as the client gets it. */
-    const apiError = (code: string, message: string) =>
-      new TRPCClientError(message, {
-        result: { error: { data: { code } } },
-      } as unknown as ConstructorParameters<typeof TRPCClientError>[1]);
-
     const alreadyGuessed = apiError(
       'PRECONDITION_FAILED',
       'Aruba already correctly guessed. Give a different answer.',
@@ -4659,9 +4666,9 @@ describe("the card kept in view above a phone's keyboard (#140)", () => {
     vi.restoreAllMocks();
   });
 
-  async function start() {
+  async function start({ strict = false } = {}) {
     const user = userEvent.setup();
-    renderStudyPage();
+    renderStudyPage('deck-1', { strict });
     await user.click(screen.getByRole('button', { name: /test deck/i }));
     await screen.findByRole('textbox');
     return user;
@@ -4929,10 +4936,10 @@ describe("the card kept in view above a phone's keyboard (#140)", () => {
     const answerField = () => screen.getByRole('textbox');
 
     /** A session started on a phone, its first card's answer holding the keyboard. */
-    async function startOnPhone() {
+    async function startOnPhone({ strict = false } = {}) {
       setupMocksWithStartSession();
       touchScreen();
-      const user = await start();
+      const user = await start({ strict });
       await waitFor(() => expect(answerField()).toHaveFocus());
       return user;
     }
@@ -4979,6 +4986,68 @@ describe("the card kept in view above a phone's keyboard (#140)", () => {
 
       expect(dontKnowTookFocus()).toBe(false);
       expect(document.activeElement).toBe(keyboardHold());
+    });
+
+    it("hands each card's answer the keyboard in StrictMode, as the dev server renders the page", async () => {
+      // Its extra detaching of the new answer's ref once took the keyboard
+      // back to the stand-in, as an iPhone's log showed
+      const user = await startOnPhone({ strict: true });
+
+      await user.type(answerField(), '4{Enter}');
+      await findResult();
+      expect(document.activeElement).toBe(keyboardHold());
+      await user.keyboard('{Enter}');
+
+      expect(await screen.findByText('Capital of France?')).toBeInTheDocument();
+      await waitFor(() => expect(answerField()).toHaveFocus());
+    });
+
+    it('gives the keyboard back to the answer when it is refused', async () => {
+      const user = await startOnPhone();
+      vi.mocked(trpc.study.submitAnswer.useMutation).mockReturnValue({
+        mutateAsync: vi.fn(() =>
+          Promise.reject(
+            apiError('PRECONDITION_FAILED', 'Already guessed. Try another.'),
+          ),
+        ),
+      } as unknown as ReturnType<typeof trpc.study.submitAnswer.useMutation>);
+
+      await user.type(answerField(), '5{Enter}');
+
+      expect(await screen.findByRole('status')).toHaveTextContent(
+        'Already guessed',
+      );
+      expect(answerField()).toHaveFocus();
+    });
+
+    it('gives the keyboard back to the answer when it fails to save', async () => {
+      const user = await startOnPhone();
+      vi.mocked(trpc.study.submitAnswer.useMutation).mockReturnValue({
+        mutateAsync: vi.fn(() => Promise.reject(new Error('offline'))),
+      } as unknown as ReturnType<typeof trpc.study.submitAnswer.useMutation>);
+
+      await user.type(answerField(), '4{Enter}');
+
+      await screen.findByText(/failed to submit answer/i);
+      expect(answerField()).toHaveFocus();
+      expect(answerField()).toHaveValue('4');
+    });
+
+    it('lines the card up again once Safari stops scrolling the page as the answer is tapped with the keyboard open', async () => {
+      const phone = phoneViewport();
+      const user = await startOnPhone();
+      phone.openKeyboard(340);
+      await act(() => new Promise((resolve) => setTimeout(resolve, 150)));
+      const now = performance.now();
+      vi.spyOn(performance, 'now').mockReturnValue(now + 5000);
+      act(() => (keyboardHold() as HTMLElement).focus());
+      const lineUps = cardLineUps();
+
+      await user.click(answerField());
+      // Safari scrolling the field into view, as an iPhone showed
+      phone.scroll({ offsetTop: 299 });
+
+      await waitFor(() => expect(lineUps.count()).toBeGreaterThan(0));
     });
 
     it("presses Next on return from the graded card, the next card's answer taking the keyboard", async () => {

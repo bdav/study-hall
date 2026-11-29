@@ -1033,10 +1033,12 @@ function StudyScreen({
     if (isFitted || isGradedWithKeyboardOpen) alignCard();
   }, [isFitted, isGradedWithKeyboardOpen, alignCard]);
   // Safari goes on scrolling the page for a moment as its keyboard opens
-  // or closes, and as an answer takes the keyboard it holds open, so once
+  // or closes, as an answer takes the keyboard it holds open, and as the
+  // answer is tapped with it open, scrolling the field into view, so once
   // it stops the card is lined up again, the graded one too, keeping it in
   // place from card to card. Past that, or once the learner drags the
   // page, their own scrolling is left alone
+  const [answerFocuses, setAnswerFocuses] = useState(0);
   useEffect(() => {
     const viewport = window.visualViewport;
     if (!keepsCardInPlace || !viewport) return;
@@ -1061,7 +1063,7 @@ function StudyScreen({
       window.removeEventListener('touchmove', onDrag);
       clearTimeout(timer);
     };
-  }, [keepsCardInPlace, isKeyboardOpen, isAnswering, alignCard]);
+  }, [keepsCardInPlace, isKeyboardOpen, isAnswering, answerFocuses, alignCard]);
   // An answered card keeps the side it shows; an unanswered one has no back
   // outside edit mode
   const editorShowsBack = displayResult
@@ -1159,24 +1161,31 @@ function StudyScreen({
     document.activeElement === keyboardHoldRef.current;
   // On a phone the keyboard stays open from card to card (#143), as each
   // time it opens Safari moves its view while it animates in, showing
-  // what's above the card. The answer, as it goes once graded, hands it to
-  // the stand-in, whose return presses Next, and the next card's answer
-  // takes it over. Taps on the submit arrow, "I don't know" and Next leave
-  // focus where it is. On a tablet, from sm, focus moves as with a mouse
+  // what's above the card. Submitting an answer hands it to the stand-in,
+  // whose return presses Next once the answer is graded, and the next
+  // card's answer takes it over. Taps on the submit arrow, "I don't know"
+  // and Next leave focus where it is. On a tablet, from sm, focus moves as
+  // with a mouse
   const keepsKeyboardOpen = isTouchScreen && isPhone;
-  const keepsKeyboardOpenRef = useRef(keepsKeyboardOpen);
+  /**
+   * As an answer is submitted, from its return or a tap, before the field
+   * goes once graded: focus would then fall to the page, closing the
+   * keyboard. Not as the field goes, as StrictMode detaches a new field's
+   * ref once more after its autofocus, which a phone showed.
+   */
+  function handKeyboardToHold() {
+    if (keepsKeyboardOpen && document.activeElement?.id === answerId) {
+      keyboardHoldRef.current?.focus({ preventScroll: true });
+    }
+  }
+  // An answer refused or not saved stays to be answered again, so it takes
+  // the keyboard back
+  const answerComesBack = isAnswering && (!!cardScreen.refusal || !!error);
   useEffect(() => {
-    keepsKeyboardOpenRef.current = keepsKeyboardOpen;
-  }, [keepsKeyboardOpen]);
-  // While it's still there and focused: once removed, focus would fall to
-  // the page, closing the keyboard
-  const answerFieldRef = useCallback((field: HTMLInputElement) => {
-    return () => {
-      if (keepsKeyboardOpenRef.current && document.activeElement === field) {
-        keyboardHoldRef.current?.focus({ preventScroll: true });
-      }
-    };
-  }, []);
+    if (answerComesBack && holdsKeyboard()) {
+      document.getElementById(answerId)?.focus();
+    }
+  }, [answerComesBack, answerId]);
   /** On a phone, a tap that leaves focus, and the keyboard, where they are. */
   const keepFocusOnTap = keepsKeyboardOpen
     ? (e: React.MouseEvent) => e.preventDefault()
@@ -1670,15 +1679,16 @@ function StudyScreen({
               data-answer-form
               onSubmit={(e) => {
                 e.preventDefault();
+                if (view.answerInput.trim()) handKeyboardToHold();
                 act.submit();
               }}
             >
               <Input
-                ref={answerFieldRef}
                 id={answerId}
                 type="text"
                 value={view.answerInput}
                 onChange={(e) => act.type(e.target.value)}
+                onFocus={() => setAnswerFocuses((count) => count + 1)}
                 autoFocus
                 className={answerInputClasses}
               />
@@ -1709,7 +1719,10 @@ function StudyScreen({
             <div className="mt-2 text-center pointer-coarse:mt-5">
               <button
                 type="button"
-                onClick={act.dontKnow}
+                onClick={() => {
+                  handKeyboardToHold();
+                  act.dontKnow();
+                }}
                 onMouseDown={keepFocusOnTap}
                 className="touch-target cursor-pointer text-sm text-white/50 underline hover:text-white/80"
               >
