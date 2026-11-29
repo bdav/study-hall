@@ -41,7 +41,9 @@ export function CardStack({
   // above the middle, so the back's answer, with its grade and actions
   // below it, sits balanced on the card. Less 1.125rem, half of text-3xl's
   // 2.25rem line, so the main text's first line has its middle there. It
-  // assumes the main text is text-3xl (`cardTextClasses` in StudyPage)
+  // assumes the main text is text-3xl (`cardTextClasses` in StudyPage);
+  // text stepped down a size to fit the card is lifted onto it by that line
+  // (`anchorLineHeight` in StudyPage, #142)
   // Fitted, its top clears the edit pencil and Today's Review's deck name,
   // and its bottom the card count
   const layout = fitted

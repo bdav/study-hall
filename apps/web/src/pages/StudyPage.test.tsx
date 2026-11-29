@@ -4941,3 +4941,94 @@ describe("the card kept in view above a phone's keyboard (#140)", () => {
     expect(lineUps.count()).toBe(0);
   });
 });
+
+describe("a long front fitted in the card's 3:2 shape (#142)", () => {
+  /**
+   * jsdom lays nothing out, so each face is 358px wide, as on a 390px
+   * phone, making the card 239px tall, and the main text takes the height
+   * given for its font size, text-3xl's (1.875rem) when it has none of its
+   * own. jsdom gives the face no padding.
+   */
+  function layOut(textHeights: Record<string, number>) {
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(
+      function (this: HTMLElement) {
+        return this.hasAttribute('data-card-face') ? 358 : 0;
+      },
+    );
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(
+      function (this: HTMLElement) {
+        if (this.getAttribute('data-card-part') !== 'text') return 0;
+        return textHeights[this.style.fontSize || '1.875rem'] ?? 0;
+      },
+    );
+  }
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  async function start() {
+    setupMocksWithStartSession();
+    const user = userEvent.setup();
+    renderStudyPage();
+    await user.click(screen.getByRole('button', { name: /test deck/i }));
+    await screen.findByRole('textbox');
+    // Once the title card has slid away
+    await waitFor(() =>
+      expect(document.querySelectorAll('[data-card-part="text"]')).toHaveLength(
+        1,
+      ),
+    );
+    return user;
+  }
+
+  const frontText = () => screen.getAllByText('What is 2+2?')[0];
+
+  it('steps the text down a size at a time to the largest that fits the card', async () => {
+    layOut({ '1.875rem': 324, '1.5rem': 288, '1.25rem': 224, '1rem': 168 });
+
+    await start();
+
+    expect(frontText()).toHaveStyle({
+      fontSize: '1.25rem',
+      lineHeight: '1.75rem',
+    });
+  });
+
+  it('keeps text that fits at text-3xl at its own size', async () => {
+    layOut({ '1.875rem': 108 });
+
+    await start();
+
+    expect(frontText().getAttribute('style') ?? '').not.toContain('font-size');
+  });
+
+  it('leaves text too long for the smallest size at text-base, and lets the card grow', async () => {
+    layOut({
+      '1.875rem': 600,
+      '1.5rem': 500,
+      '1.25rem': 400,
+      '1.125rem': 350,
+      '1rem': 300,
+    });
+
+    await start();
+
+    expect(frontText()).toHaveStyle({ fontSize: '1rem', lineHeight: '1.5rem' });
+    const face = frontText().closest('[data-card-face]')!;
+    expect(face.getAttribute('style') ?? '').not.toContain('max-height');
+  });
+
+  it("leaves the back's answer at its own size, as what's below it shares the card", async () => {
+    layOut({ '1.875rem': 324, '1.5rem': 288, '1.25rem': 224, '1rem': 168 });
+    const user = await start();
+
+    await user.type(screen.getByRole('textbox'), '4{Enter}');
+    await findResult();
+
+    const answer = screen
+      .getByTestId('correct-answer')
+      .querySelector('[data-card-part="text"]')!;
+    expect(answer.getAttribute('style') ?? '').not.toContain('font-size');
+  });
+});

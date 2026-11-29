@@ -68,7 +68,7 @@ import {
   type StudyDirection,
 } from '@/lib/directions';
 import { recallGradeColors, recallGradeLabels } from '@/lib/recallGrades';
-import { anchorLift } from '@/lib/cardAnchor';
+import { anchorLift, fitsCard } from '@/lib/cardAnchor';
 import { type Failure, type KnownState } from '@/lib/studySession';
 
 const answerInputClasses =
@@ -127,8 +127,9 @@ const flipButtonClasses =
   'touch-target absolute right-3 top-3 rounded p-1 text-white/40 transition-colors hover:bg-white/10 hover:text-white/80';
 
 // The main text's class on both faces, which the card's anchor holds at
-// one height (#123); CardStack's anchor assumes its text-3xl. A long word
-// breaks rather than running past the card
+// one height (#123); CardStack's anchor assumes its text-3xl, from which a
+// long front steps down to fit (#142). A long word breaks rather than
+// running past the card
 const cardTextClasses =
   'text-center text-3xl font-bold uppercase tracking-wide text-white break-words';
 
@@ -147,6 +148,7 @@ function CardAnchor({
   asked,
   text,
   fitRoom,
+  keepShape = false,
 }: {
   asked?: string;
   text: string;
@@ -155,6 +157,12 @@ function CardAnchor({
    * take: the text steps down a size at a time until it fits (`fitText`).
    */
   fitRoom?: number;
+  /**
+   * Unless fitted above the keyboard, the text steps down a size at a time
+   * until the card keeps its 3:2 shape (`fitShape`, #142). The front's
+   * alone, as the back's answer shares the card with what's below it.
+   */
+  keepShape?: boolean;
 }) {
   const anchorRef = useRef<HTMLDivElement>(null);
   const textRef = useRef<HTMLParagraphElement>(null);
@@ -168,6 +176,13 @@ function CardAnchor({
     if (!anchor || !textEl || !face) return;
     function place() {
       if (!anchor || !textEl || !(face instanceof HTMLElement)) return;
+      const above = askedRef.current
+        ? askedRef.current.offsetHeight + ASKED_GAP
+        : 0;
+      const liftRoom =
+        (parseFloat(getComputedStyle(face).paddingTop) || 0) -
+        above -
+        CARD_TOP_CLEARANCE;
       // Its size first, as the lift is measured from it
       if (fitRoom !== undefined) {
         fitText(textEl, face, fitRoom);
@@ -177,17 +192,21 @@ function CardAnchor({
           style.removeProperty('line-height');
           style.removeProperty('max-height');
         }
+        if (keepShape) {
+          fitShape(textEl, face, { liftRoom, lineHeight: anchorLineHeight() });
+        }
       }
-      const above = askedRef.current
-        ? askedRef.current.offsetHeight + ASKED_GAP
-        : 0;
+      // The anchor's line, whose middle the anchor line passes through, so
+      // text stepped down a size has its middle there too. Fitted above
+      // the keyboard, the card centres its text instead
+      const lineHeight =
+        fitRoom === undefined
+          ? anchorLineHeight()
+          : parseFloat(getComputedStyle(textEl).lineHeight);
       const lift = anchorLift({
         textHeight: textEl.offsetHeight,
-        lineHeight: parseFloat(getComputedStyle(textEl).lineHeight),
-        room:
-          parseFloat(getComputedStyle(face).paddingTop) -
-          above -
-          CARD_TOP_CLEARANCE,
+        lineHeight,
+        room: liftRoom,
       });
       anchor.style.marginTop = `${-lift}px`;
     }
@@ -197,7 +216,7 @@ function CardAnchor({
     observer.observe(textEl);
     observer.observe(face);
     return () => observer.disconnect();
-  }, [fitRoom]);
+  }, [fitRoom, keepShape]);
 
   return (
     <div ref={anchorRef} data-card-anchor className="relative w-full">
@@ -219,7 +238,10 @@ function CardAnchor({
   );
 }
 
-/** The main text's sizes, largest first, as Tailwind's text-3xl down to text-base. */
+/**
+ * The main text's sizes, largest first: text-3xl, `cardTextClasses`' own,
+ * down to text-base.
+ */
 const FITTED_TEXT_SIZES = [
   ['1.875rem', '2.25rem'],
   ['1.5rem', '2rem'],
@@ -227,30 +249,79 @@ const FITTED_TEXT_SIZES = [
   ['1.125rem', '1.75rem'],
   ['1rem', '1.5rem'],
 ] as const;
+const [[CLASS_FONT_SIZE, CLASS_LINE_HEIGHT]] = FITTED_TEXT_SIZES;
+
+/** text-3xl's line, which CardStack's anchor is placed for, in pixels. */
+function anchorLineHeight() {
+  const rem =
+    parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+  return parseFloat(CLASS_LINE_HEIGHT) * rem;
+}
+
+/** A face's border and padding above and below what it holds, in pixels. */
+function faceInsets(face: HTMLElement) {
+  const box = getComputedStyle(face);
+  const px = (size: string) => parseFloat(size) || 0;
+  return {
+    top: px(box.borderTopWidth) + px(box.paddingTop),
+    bottom: px(box.paddingBottom) + px(box.borderBottomWidth),
+  };
+}
 
 /**
- * Caps a fitted card's face to `room` and steps its main text down a size
- * until it fits inside the face's padding, starting again from the largest
- * each time, as the room or the text may have changed. At the smallest, a
- * face that still can't hold it grows rather than let it spill.
+ * Steps the main text down a size at a time, from the largest each time,
+ * as the room or the text may have changed, until `fits`: the font size
+ * it fits at, or none, left at the smallest.
  */
-function fitText(textEl: HTMLElement, face: HTMLElement, room: number) {
-  face.style.maxHeight = `${room}px`;
-  const box = getComputedStyle(face);
-  const textRoom =
-    room -
-    [
-      box.paddingTop,
-      box.paddingBottom,
-      box.borderTopWidth,
-      box.borderBottomWidth,
-    ].reduce((total, size) => total + (parseFloat(size) || 0), 0);
+function stepTextDown(textEl: HTMLElement, fits: () => boolean) {
   for (const [fontSize, lineHeight] of FITTED_TEXT_SIZES) {
     textEl.style.fontSize = fontSize;
     textEl.style.lineHeight = lineHeight;
-    if (textEl.offsetHeight <= textRoom) return;
+    if (fits()) return fontSize;
   }
-  face.style.removeProperty('max-height');
+  return null;
+}
+
+/**
+ * Caps a fitted card's face to `room` and steps its main text down until
+ * it fits inside the face's padding. At the smallest, a face that still
+ * can't hold it grows rather than let it spill.
+ */
+function fitText(textEl: HTMLElement, face: HTMLElement, room: number) {
+  face.style.maxHeight = `${room}px`;
+  const { top, bottom } = faceInsets(face);
+  if (!stepTextDown(textEl, () => textEl.offsetHeight <= room - top - bottom)) {
+    face.style.removeProperty('max-height');
+  }
+}
+
+/**
+ * Steps a face's main text down until, lifted onto the anchor line, it
+ * ends inside the face's 3:2 shape, its height from its width, as a face
+ * that has grown is taller (#142). Text that fits at text-3xl keeps the
+ * class's own size; at the smallest, a face that still can't hold it
+ * grows. A face not laid out, with no width, is left alone.
+ */
+function fitShape(
+  textEl: HTMLElement,
+  face: HTMLElement,
+  { liftRoom, lineHeight }: { liftRoom: number; lineHeight: number },
+) {
+  const width = face.offsetWidth;
+  if (!width) return;
+  const shape = {
+    ...faceInsets(face),
+    height: (width * 2) / 3,
+    liftRoom,
+    lineHeight,
+  };
+  const fitAt = stepTextDown(textEl, () =>
+    fitsCard({ ...shape, textHeight: textEl.offsetHeight }),
+  );
+  if (fitAt === CLASS_FONT_SIZE) {
+    textEl.style.removeProperty('font-size');
+    textEl.style.removeProperty('line-height');
+  }
 }
 
 function CardFront({
@@ -264,7 +335,7 @@ function CardFront({
 }) {
   return (
     <>
-      <CardAnchor text={text} fitRoom={fitRoom} />
+      <CardAnchor text={text} fitRoom={fitRoom} keepShape />
       {onFlip && (
         <button
           onClick={(e) => {
