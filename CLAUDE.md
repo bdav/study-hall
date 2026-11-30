@@ -10,7 +10,7 @@ What the app does, area by area, is in `docs/features.md`; the plans and decisio
 
 ## Implementation Order
 
-**Completed: 15/38 planned issues**
+**Completed: 15/39 planned issues**
 
 When picking the next ticket, work the first unchecked ticket in this list whose blockers are all closed. Check a ticket's box in the commit that closes it, and update the completed count above to match the boxes. The issue's state on GitHub is the truth: when a box disagrees with it, fix the box. Checked tickets are cleared out now and then, last on 2026-11-09, and earlier work is in closed issues and git history.
 
@@ -43,6 +43,7 @@ A line marked "stop and ask" is a design, triage or setup session with the maint
    - [ ] #152 Fit a long typed answer in the answer box
    - [ ] #153 Turn the card over by tapping its cut-off front
    - [ ] #154 Keep the study screen clear of Safari's bars on a phone
+   - [ ] #156 Sit toasts at the bottom of a phone's screen, with nothing showing through
    - [ ] #155 Design: the Tutor on a phone (with the maintainer; stop and ask)
 2. Courses
    - [ ] #100 Refuse answers to an earlier Lesson Version's exercises
