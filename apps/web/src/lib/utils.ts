@@ -27,19 +27,24 @@ export const tallDialogBodyClassName = 'sm:flex-1 sm:overflow-y-auto';
  * A `tallDialogClassName` dialog's footer. On phones, where the whole
  * dialog scrolls, it stays pinned to the dialog's bottom, so its actions
  * are in reach however long the list above, its buttons in a row (wrapping
- * if need be) rather than stacked, leaving the body room.
+ * if need be) rather than stacked, leaving the body room. A pinned
+ * element stops at its scroller's padding, so it's pinned a padding's
+ * width below the bottom (`-bottom-4`), flush with the dialog's edge rather
+ * than letting the list show beneath it, and keeping its gap above it at
+ * the list's end.
  */
 export const tallDialogFooterClassName =
-  'max-sm:sticky max-sm:bottom-0 max-sm:flex-row max-sm:flex-wrap max-sm:justify-end max-sm:bg-[oklch(0.25_0.08_230)] max-sm:group-data-keyboard-fit/dialog:static';
+  'max-sm:sticky max-sm:-bottom-4 max-sm:flex-row max-sm:flex-wrap max-sm:justify-end max-sm:bg-[oklch(0.25_0.08_230)] max-sm:group-data-keyboard-fit/dialog:static';
 
 /**
  * A `tallDialogClassName` dialog's header. While a phone's keyboard is
  * open, when the dialog is fitted above it (`DialogContent`, #144), it's
  * pinned to the dialog's top and the footer isn't, so the dialog scrolls
- * between the title and a field near its bottom, such as Refine's.
+ * between the title and a field near its bottom, such as Refine's; flush
+ * with the dialog's top edge (`-top-4`), as the footer is with its bottom.
  */
 export const tallDialogHeaderClassName =
-  'max-sm:group-data-keyboard-fit/dialog:sticky max-sm:group-data-keyboard-fit/dialog:top-0 max-sm:group-data-keyboard-fit/dialog:z-10 max-sm:group-data-keyboard-fit/dialog:-mx-4 max-sm:group-data-keyboard-fit/dialog:-mt-4 max-sm:group-data-keyboard-fit/dialog:p-4 max-sm:group-data-keyboard-fit/dialog:pb-2 max-sm:group-data-keyboard-fit/dialog:bg-[oklch(0.25_0.08_230)]';
+  'max-sm:group-data-keyboard-fit/dialog:sticky max-sm:group-data-keyboard-fit/dialog:-top-4 max-sm:group-data-keyboard-fit/dialog:z-10 max-sm:group-data-keyboard-fit/dialog:-mx-4 max-sm:group-data-keyboard-fit/dialog:-mt-4 max-sm:group-data-keyboard-fit/dialog:p-4 max-sm:group-data-keyboard-fit/dialog:pb-2 max-sm:group-data-keyboard-fit/dialog:bg-[oklch(0.25_0.08_230)]';
 
 /** An underlined input on the app's translucent dialogs. */
 /** A boxed field on the glass background, as the course form's are. */
