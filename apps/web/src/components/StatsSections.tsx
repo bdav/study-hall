@@ -17,7 +17,8 @@ import {
   MASTERY_BANDS,
   masteryBandLabels,
 } from '@/lib/lifecycle';
-import { recallGradeLabels } from '@/lib/recallGrades';
+import { GradeIcon } from '@/components/GradeMark';
+import { recallGradeColors, recallGradeLabels } from '@/lib/recallGrades';
 import { SESSION_TYPES, STUDY_MODES } from '@/lib/sessionChoices';
 
 type Stats = inferRouterOutputs<AppRouter>['stats'];
@@ -50,13 +51,18 @@ export function StatsSection({
 export function CountTiles({
   counts,
 }: {
-  counts: { label: string; count: number }[];
+  counts: { label: string; count: number; icon?: ReactNode; tone?: string }[];
 }) {
   return (
     <ul className="mt-3 grid grid-cols-2 gap-4 sm:grid-cols-4">
-      {counts.map(({ label, count }) => (
+      {counts.map(({ label, count, icon, tone }) => (
         <li key={label}>
-          <StatCard label={label} value={String(count)} />
+          <StatCard
+            label={label}
+            value={String(count)}
+            icon={icon}
+            tone={tone}
+          />
         </li>
       ))}
     </ul>
@@ -69,9 +75,9 @@ export function EmptySection({ children }: { children: ReactNode }) {
 }
 
 /**
- * Counted Answers by Recall Grade, in the API's order, Missed first;
- * Partially correct only once there are some, as nothing grades an answer
- * so yet.
+ * Counted Answers by Recall Grade, in the API's order, Missed first, each
+ * tile in its grade's icon and colour (#146); Partially correct only once
+ * there are some, as nothing grades an answer so yet.
  */
 export function GradeCounts({ answers }: Pick<StandingStats, 'answers'>) {
   const grades = Object.keys(answers) as (keyof typeof answers)[];
@@ -85,6 +91,8 @@ export function GradeCounts({ answers }: Pick<StandingStats, 'answers'>) {
           .map((grade) => ({
             label: recallGradeLabels[grade],
             count: answers[grade],
+            icon: <GradeIcon grade={grade} />,
+            tone: recallGradeColors[grade].label,
           }))}
       />
     </StatsSection>

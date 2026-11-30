@@ -64,7 +64,9 @@ export function GradeCount({
   count: number;
 }) {
   return (
-    <li className={`max-w-24 min-w-0 flex-1 ${recallGradeColors[grade].label}`}>
+    <li
+      className={`max-w-24 min-w-0 flex-1 text-center ${recallGradeColors[grade].label}`}
+    >
       <span className="flex items-center justify-center gap-1.5 text-xl font-semibold">
         <GradeIcon grade={grade} />
         {count}
