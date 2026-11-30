@@ -68,7 +68,7 @@ import {
   STUDY_DIRECTIONS,
   type StudyDirection,
 } from '@/lib/directions';
-import { recallGradeColors, recallGradeLabels } from '@/lib/recallGrades';
+import { GradeCount, GradeMark } from '@/components/GradeMark';
 import { anchorLift, fitsCard } from '@/lib/cardAnchor';
 import { type Failure, type KnownState } from '@/lib/studySession';
 
@@ -388,10 +388,10 @@ function CardBack({
       <CardAnchor asked={card.front} text={card.canonicalAnswer} />
       <p
         data-card-part="grade"
-        className={`mt-3 inline-block rounded-full px-3 py-0.5 text-sm font-semibold text-white ${recallGradeColors[result.recallGrade]}`}
+        className="mt-3 py-0.5 text-sm"
         data-testid="result"
       >
-        {recallGradeLabels[result.recallGrade]}
+        <GradeMark grade={result.recallGrade} />
       </p>
       {retiring?.stage === 'confirming' ? (
         // The question takes the action row's place, below the answer
@@ -1342,16 +1342,15 @@ function StudyScreen({
               <p className="mt-2 text-sm text-white/50">
                 You answered {screen.answered} of {screen.size} cards.
               </p>
-              <div className="mt-4 flex flex-wrap justify-center gap-2">
+              {/* A column for each grade that came up, best first (#146) */}
+              <ul
+                aria-label="Grades"
+                className="mt-4 flex w-full justify-center gap-2"
+              >
                 {screen.grades.map(({ grade, count }) => (
-                  <span
-                    key={grade}
-                    className={`inline-block rounded-full px-4 py-1 text-lg font-semibold text-white ${recallGradeColors[grade]}`}
-                  >
-                    {count} {recallGradeLabels[grade]}
-                  </span>
+                  <GradeCount key={grade} grade={grade} count={count} />
                 ))}
-              </div>
+              </ul>
             </div>
             <div className={navRowClasses}>
               <Button

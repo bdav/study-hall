@@ -10,7 +10,7 @@ What the app does, area by area, is in `docs/features.md`; the plans and decisio
 
 ## Implementation Order
 
-**Completed: 17/39 planned issues**
+**Completed: 18/39 planned issues**
 
 When picking the next ticket, work the first unchecked ticket in this list whose blockers are all closed. Check a ticket's box in the commit that closes it, and update the completed count above to match the boxes. The issue's state on GitHub is the truth: when a box disagrees with it, fix the box. Checked tickets are cleared out now and then, last on 2026-11-09, and earlier work is in closed issues and git history.
 
@@ -34,7 +34,7 @@ A line marked "stop and ask" is a design, triage or setup session with the maint
    - [x] #143 Keep a phone's keyboard open from one study card to the next
    - [x] #144 Fit dialogs and the Tutor's drawer above a phone's keyboard
    - [x] #145 Ask for Direction Labels the AI can keep within 40 characters
-   - [ ] #146 Restyle the grade pills to sit calmly on the ocean background (ask the maintainer its open questions before building)
+   - [x] #146 Restyle the grade pills to sit calmly on the ocean background (ask the maintainer its open questions before building)
    - [ ] #147 Stop a phone capitalising and correcting a typed answer
    - [ ] #148 Push what's below a study card down when its back grows
    - [ ] #149 Fit a long answer in the study card's 3:2 shape

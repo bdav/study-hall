@@ -1,6 +1,6 @@
 import { useId, useState } from 'react';
 import { trpc } from '@/lib/trpc';
-import { recallGradeColors, recallGradeLabels } from '@/lib/recallGrades';
+import { GradeMark } from '@/components/GradeMark';
 import { answeredLine, formatDay } from '@/lib/format';
 import { lifecycleLabels } from '@/lib/lifecycle';
 import { type StudyDirection } from '@/lib/directions';
@@ -195,11 +195,7 @@ export function CardHistory({
               <span className="min-w-0 flex-1 truncate text-white">
                 {attempt.userAnswer ?? "I don't know"}
               </span>
-              <span
-                className={`rounded-full px-2 py-0.5 text-xs text-white ${recallGradeColors[attempt.recallGrade]}`}
-              >
-                {recallGradeLabels[attempt.recallGrade]}
-              </span>
+              <GradeMark grade={attempt.recallGrade} className="text-xs" />
               <span className="text-xs text-white/50">
                 {formatDay(attempt.createdAt)}
               </span>

@@ -40,9 +40,19 @@ export const recallGradeLabels: Record<RecallGrade, string> = {
   NAILED: 'Nailed it',
 };
 
-export const recallGradeColors: Record<RecallGrade, string> = {
-  MISSED: 'bg-red-400',
-  PARTIALLY_CORRECT: 'bg-amber-500',
-  GOOD: 'bg-green-500',
-  NAILED: 'bg-green-500',
+/**
+ * Each Recall Grade's colours, from its tokens in `index.css`: its icon's
+ * and its label's, a light tint of it (`GradeMark`).
+ */
+export const recallGradeColors: Record<
+  RecallGrade,
+  { icon: string; label: string }
+> = {
+  MISSED: { icon: 'text-grade-missed', label: 'text-grade-missed-text' },
+  PARTIALLY_CORRECT: {
+    icon: 'text-grade-partially-correct',
+    label: 'text-grade-partially-correct-text',
+  },
+  GOOD: { icon: 'text-grade-good', label: 'text-grade-good-text' },
+  NAILED: { icon: 'text-grade-nailed', label: 'text-grade-nailed-text' },
 };

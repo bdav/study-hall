@@ -146,6 +146,13 @@ const sessionIn = (direction: string) => ({
   items: mockSession.items.map((item) => ({ ...item, direction })),
 });
 
+/** The session summary's grades, each with its count, in order. */
+function summaryGrades() {
+  return within(screen.getByRole('list', { name: 'Grades' }))
+    .getAllByRole('listitem')
+    .map((item) => item.textContent);
+}
+
 /**
  * The graded card's result, once the card has slid in: it's drawn again as
  * the slide ends, so a click on the sliding card's buttons can be lost. The
@@ -1247,8 +1254,8 @@ describe('StudyPage', () => {
         screen.getByRole('heading', { name: /session complete/i }),
       ).toBeInTheDocument();
     });
-    expect(screen.getByText('1 Nailed it')).toBeInTheDocument();
-    expect(screen.getByText('1 Needs review')).toBeInTheDocument();
+    // A column for each grade that came up, best first (#146)
+    expect(summaryGrades()).toEqual(['1 Nailed it', '1 Needs review']);
 
     await user.click(
       screen.getByRole('button', { name: /start another session/i }),
@@ -1379,8 +1386,8 @@ describe('StudyPage', () => {
 
       await user.click(screen.getByRole('button', { name: /finish session/i }));
 
-      expect(await screen.findByText('1 Nailed it')).toBeInTheDocument();
-      expect(screen.queryByText(/needs review/i)).not.toBeInTheDocument();
+      await screen.findByRole('heading', { name: /session complete/i });
+      expect(summaryGrades()).toEqual(['1 Nailed it']);
     });
 
     it('is not offered after "I don\'t know"', async () => {
