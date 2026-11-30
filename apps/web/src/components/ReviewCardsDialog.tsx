@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import type { inferRouterInputs } from '@trpc/server';
 import type { AppRouter } from 'api/app';
@@ -108,6 +108,17 @@ export function ReviewCardsDialog({
   const isRefining = refine?.isRefining ?? false;
   const isBusy = isPending || isRefining;
   const canRefine = refinement.trim() !== '' && complete;
+
+  // Proposing again is started from the dialog's end, and its note joins
+  // the end, so the dialog scrolls on to show it above the footer pinned
+  // there on phones
+  const refiningNoteRef = useRef<HTMLParagraphElement>(null);
+  useLayoutEffect(() => {
+    const dialog = refiningNoteRef.current?.closest(
+      '[data-slot="dialog-content"]',
+    );
+    if (dialog) dialog.scrollTop = dialog.scrollHeight;
+  }, [isRefining]);
 
   /**
    * The cards as the learner left them, ticked or not. A field left blank
@@ -272,7 +283,7 @@ export function ReviewCardsDialog({
               </div>
             </div>
             {isRefining && (
-              <p className="mt-1 text-xs text-white/60">
+              <p ref={refiningNoteRef} className="mt-1 text-xs text-white/60">
                 A large set of cards can take a couple of minutes.
               </p>
             )}

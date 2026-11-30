@@ -253,6 +253,35 @@ describe('ReviewCardsDialog', () => {
       expect(screen.getByText('The AI service failed')).toBeVisible();
     });
 
+    it('scrolls on to the end as proposing again starts, so its note shows above the pinned footer', async () => {
+      const user = userEvent.setup();
+      const { rerender } = renderGenerated();
+      await user.click(screen.getByRole('button', { name: 'Refine' }));
+      const dialog = stubBox(screen.getByRole('dialog'), { top: 0, bottom: 0 });
+      Object.defineProperty(dialog, 'scrollHeight', { value: 1800 });
+      dialog.scrollTop = 1000;
+
+      rerender(
+        <ReviewCardsDialog
+          open
+          onClose={vi.fn()}
+          onConfirm={mockConfirm}
+          isPending={false}
+          proposals={proposals}
+          existingCards={[]}
+          title="Generate cards"
+          deckNoun="deck"
+          instructions={['Common Italian greetings']}
+          refine={{ onRefine: mockRefine, isRefining: true, error: null }}
+        />,
+      );
+
+      expect(
+        screen.getByText('A large set of cards can take a couple of minutes.'),
+      ).toBeInTheDocument();
+      expect(dialog.scrollTop).toBe(1800);
+    });
+
     describe("above a phone's keyboard (#144)", () => {
       let keyboard: ReturnType<typeof phoneKeyboard>;
       beforeEach(() => {
