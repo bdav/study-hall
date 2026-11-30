@@ -26,8 +26,8 @@ const SIDES = {
 
 /**
  * The window's full height; while a phone's keyboard is open, the height
- * of what's visible above it instead, its top at the top of what's visible
- * (`useFitAboveKeyboard`, #144).
+ * of what's visible above it instead, its top at the top of what's visible,
+ * following it as Safari pans (`useFitAboveKeyboard`, #144).
  */
 function SheetContent({
   className,
@@ -50,7 +50,7 @@ function SheetContent({
         data-slot="sheet-content"
         className={cn(
           'fixed inset-y-0 z-50 flex h-full w-72 max-w-[85vw] flex-col gap-4 p-4 shadow-lg duration-200 outline-none data-open:animate-in data-closed:animate-out',
-          'data-keyboard-fit:bottom-auto data-keyboard-fit:h-(--keyboard-room)',
+          'data-keyboard-fit:top-(--keyboard-top) data-keyboard-fit:bottom-auto data-keyboard-fit:h-(--keyboard-room)',
           SIDES[side],
           className,
         )}

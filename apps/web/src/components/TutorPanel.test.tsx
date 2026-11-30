@@ -10,10 +10,7 @@ import {
   SheetDescription,
   SheetTitle,
 } from '@/components/ui/sheet';
-import {
-  phoneKeyboard,
-  recordScrollsIntoView,
-} from '@/test-helpers/phoneKeyboard';
+import { phoneKeyboard } from '@/test-helpers/phoneKeyboard';
 import { trpc } from '@/lib/trpc';
 
 const mockAsk = vi.fn();
@@ -510,37 +507,31 @@ describe('TutorPanel', () => {
       ]);
       renderDrawer();
       const list = scrollableMessages(900);
-      const scrolls = recordScrollsIntoView();
 
-      keyboard.open(340);
+      keyboard.open(384);
 
       const drawer = screen.getByRole('dialog');
       expect(drawer).toHaveAttribute('data-keyboard-fit');
-      expect(drawer.style.getPropertyValue('--keyboard-room')).toBe('340px');
+      expect(drawer.style.getPropertyValue('--keyboard-room')).toBe('384px');
       expect(list.scrollTop).toBe(900);
-      expect(scrolls().at(-1)).toEqual({
-        element: drawer,
-        options: { block: 'start' },
-      });
 
       keyboard.close();
       expect(drawer).not.toHaveAttribute('data-keyboard-fit');
     });
 
-    it("brings the message box into view as the keyboard opens for it, then the drawer's header", () => {
+    it('keeps the drawer at the top of what Safari shows as it pans, from the first tap on the message box', () => {
       mockThread([]);
       renderDrawer();
-      const box = screen.getByLabelText('Message the tutor');
       // Focused as it's tapped, before the keyboard has opened
-      act(() => box.focus());
-      const scrolls = recordScrollsIntoView();
+      act(() => screen.getByLabelText('Message the tutor').focus());
+      const drawer = screen.getByRole('dialog');
 
-      keyboard.open(340);
+      keyboard.open(384, 330);
+      expect(drawer.style.getPropertyValue('--keyboard-top')).toBe('330px');
 
-      expect(scrolls()).toEqual([
-        { element: box, options: { block: 'nearest' } },
-        { element: screen.getByRole('dialog'), options: { block: 'start' } },
-      ]);
+      // As Safari, the first time, pans back as it settles
+      keyboard.scroll(0);
+      expect(drawer.style.getPropertyValue('--keyboard-top')).toBe('0px');
     });
   });
 });

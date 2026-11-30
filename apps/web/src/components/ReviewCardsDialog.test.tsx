@@ -5,6 +5,7 @@ import { ReviewCardsDialog } from './ReviewCardsDialog';
 import {
   phoneKeyboard,
   recordScrollsIntoView,
+  stubBox,
   wideScreen,
 } from '@/test-helpers/phoneKeyboard';
 
@@ -264,48 +265,63 @@ describe('ReviewCardsDialog', () => {
 
       const dialog = () => screen.getByRole('dialog');
 
-      it('fits the dialog in the room above the keyboard, and brings the Refine field into view as it opens', async () => {
+      it('fits the dialog in the room above the keyboard, at the top of what Safari shows as it pans', async () => {
         const user = userEvent.setup();
         renderGenerated();
         await user.click(screen.getByRole('button', { name: 'Refine' }));
-        const scrolls = recordScrollsIntoView();
 
-        keyboard.open(340);
+        keyboard.open(384, 330);
 
         expect(dialog()).toHaveAttribute('data-keyboard-fit');
         expect(dialog().style.getPropertyValue('--keyboard-room')).toBe(
-          '340px',
+          '384px',
         );
-        // The field first, which scrolls the dialog, then the dialog, which
-        // scrolls the page to show its title
-        expect(scrolls()).toEqual([
-          {
-            element: screen.getByLabelText('Refinement'),
-            options: { block: 'nearest' },
-          },
-          { element: dialog(), options: { block: 'start' } },
-        ]);
+        expect(dialog().style.getPropertyValue('--keyboard-top')).toBe('330px');
+
+        keyboard.scroll(120);
+        expect(dialog().style.getPropertyValue('--keyboard-top')).toBe('120px');
 
         keyboard.close();
         expect(dialog()).not.toHaveAttribute('data-keyboard-fit');
       });
 
-      it('brings a field into view as it takes focus with the keyboard open, and lines up again once Safari stops scrolling', async () => {
+      it('scrolls the dialog, not the page, to bring the Refine field into view as the keyboard opens', async () => {
+        const user = userEvent.setup();
         renderGenerated();
-        keyboard.open(340);
+        await user.click(screen.getByRole('button', { name: 'Refine' }));
+        // Once fitted, the field lies below the dialog's bottom
+        stubBox(dialog(), { top: 8, bottom: 376 }).scrollTop = 1000;
+        stubBox(screen.getByLabelText('Refinement'), { top: 400, bottom: 462 });
         const scrolls = recordScrollsIntoView();
 
-        const answer = screen.getByLabelText('Card 2 answer');
-        act(() => answer.focus());
-        expect(scrolls()).toEqual([
-          { element: answer, options: { block: 'nearest' } },
-          { element: dialog(), options: { block: 'start' } },
-        ]);
+        keyboard.open(384, 330);
 
+        // Up by as much as it lies below, and the dialog's padding
+        expect(dialog().scrollTop).toBe(1000 + 462 - 376 + 16);
+        expect(scrolls()).toEqual([]);
+      });
+
+      it('brings a field into view as it takes focus with the keyboard open, and again once Safari stops scrolling', async () => {
+        renderGenerated();
+        keyboard.open(384);
+        const answer = screen.getByLabelText('Card 2 answer');
+        stubBox(dialog(), { top: 8, bottom: 376 });
+        const box = vi
+          .spyOn(
+            stubBox(answer, { top: 380, bottom: 420 }),
+            'getBoundingClientRect',
+          )
+          .mockReturnValue({ top: 380, bottom: 420 } as DOMRect);
+
+        act(() => answer.focus());
+        expect(dialog().scrollTop).toBe(420 - 376 + 16);
+
+        // Safari scrolls the dialog on, leaving the field below it again
+        box.mockReturnValue({ top: 390, bottom: 430 } as DOMRect);
         keyboard.scroll();
-        await waitFor(() => expect(scrolls()).toHaveLength(4));
-        expect(scrolls()[2].element).toBe(answer);
-        expect(scrolls()[3].element).toBe(dialog());
+        await waitFor(() =>
+          expect(dialog().scrollTop).toBe(60 + 430 - 376 + 16),
+        );
       });
 
       it("leaves a tablet's dialog as it is", async () => {
@@ -313,12 +329,10 @@ describe('ReviewCardsDialog', () => {
         const user = userEvent.setup();
         renderGenerated();
         await user.click(screen.getByRole('button', { name: 'Refine' }));
-        const scrolls = recordScrollsIntoView();
 
-        keyboard.open(340);
+        keyboard.open(384, 330);
 
         expect(dialog()).not.toHaveAttribute('data-keyboard-fit');
-        expect(scrolls()).toEqual([]);
       });
     });
   });

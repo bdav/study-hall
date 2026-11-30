@@ -48,8 +48,9 @@ function DialogOverlay({
 
 /**
  * A dialog centred in the window; while a phone's keyboard is open, at the
- * top of what's visible above it instead, as tall as the room there at
- * most, and scrolling (`useFitAboveKeyboard`, #144).
+ * top of what's visible above it instead, following it as Safari pans, as
+ * tall as the room there at most, and scrolling (`useFitAboveKeyboard`,
+ * #144).
  */
 function DialogContent({
   className,
@@ -69,7 +70,7 @@ function DialogContent({
         data-slot="dialog-content"
         className={cn(
           'group/dialog fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-xl bg-background p-4 text-sm ring-1 ring-foreground/10 duration-100 outline-none sm:max-w-sm data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95',
-          'data-keyboard-fit:top-2 data-keyboard-fit:max-h-[calc(var(--keyboard-room)-1rem)] data-keyboard-fit:translate-y-0 data-keyboard-fit:scroll-mt-2 data-keyboard-fit:overflow-y-auto',
+          'data-keyboard-fit:top-[calc(var(--keyboard-top)+0.5rem)] data-keyboard-fit:max-h-[calc(var(--keyboard-room)-1rem)] data-keyboard-fit:translate-y-0 data-keyboard-fit:overflow-y-auto',
           className,
         )}
         {...props}

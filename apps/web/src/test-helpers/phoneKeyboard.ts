@@ -6,8 +6,10 @@ const LAYOUT_HEIGHT = 768;
 
 /**
  * A phone's visual viewport, as its browser gives one (#140): the
- * keyboard shrinks it, leaving the layout viewport its full height. Call
- * `restore` after each test.
+ * keyboard shrinks it, leaving the layout viewport its full height, and
+ * Safari pans it down the layout viewport (`offsetTop`) to show the field,
+ * taking what's fixed to the window up with it (#144). Call `restore`
+ * after each test.
  */
 export function phoneKeyboard() {
   const viewport = Object.assign(new EventTarget(), {
@@ -23,18 +25,19 @@ export function phoneKeyboard() {
     configurable: true,
     value: LAYOUT_HEIGHT,
   });
-  const resize = (height: number) =>
+  const resize = (height: number, offsetTop: number) =>
     act(() => {
-      viewport.height = height;
+      Object.assign(viewport, { height, offsetTop });
       viewport.dispatchEvent(new Event('resize'));
     });
   return {
-    /** The keyboard open, `room` left visible above it. */
-    open: (room: number) => resize(room),
-    close: () => resize(LAYOUT_HEIGHT),
-    /** Safari scrolling the page, as it does while its keyboard moves. */
-    scroll: () =>
+    /** The keyboard open, `room` left visible above it, panned `offsetTop`. */
+    open: (room: number, offsetTop = 0) => resize(room, offsetTop),
+    close: () => resize(LAYOUT_HEIGHT, 0),
+    /** Safari panning what's visible, as it does while its keyboard moves. */
+    scroll: (offsetTop = viewport.offsetTop) =>
       act(() => {
+        viewport.offsetTop = offsetTop;
         viewport.dispatchEvent(new Event('scroll'));
       }),
     restore() {
@@ -65,4 +68,22 @@ export function recordScrollsIntoView() {
       element: element as Element,
       options: spy.mock.calls[i][0],
     }));
+}
+
+/**
+ * Gives an element a box where Safari measures it, and a scroll position
+ * of its own, as jsdom lays nothing out.
+ */
+export function stubBox(
+  element: Element,
+  box: { top: number; bottom: number },
+) {
+  vi.spyOn(element, 'getBoundingClientRect').mockReturnValue(box as DOMRect);
+  let scrollTop = 0;
+  Object.defineProperty(element, 'scrollTop', {
+    configurable: true,
+    get: () => scrollTop,
+    set: (value: number) => (scrollTop = value),
+  });
+  return element;
 }
