@@ -3,6 +3,7 @@ import { Dialog as SheetPrimitive } from 'radix-ui';
 import { XIcon } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
+import { useFitAboveKeyboard } from '@/hooks/useFitAboveKeyboard';
 
 /**
  * A panel that slides in from an edge, such as a drawer on mobile: the left
@@ -23,14 +24,21 @@ const SIDES = {
   right: 'right-0 data-open:slide-in-from-right data-closed:slide-out-to-right',
 };
 
+/**
+ * The window's full height; while a phone's keyboard is open, the height
+ * of what's visible above it instead, its top at the top of what's visible
+ * (`useFitAboveKeyboard`, #144).
+ */
 function SheetContent({
   className,
   children,
   side = 'left',
+  style,
   ...props
-}: React.ComponentProps<typeof SheetPrimitive.Content> & {
+}: Omit<React.ComponentProps<typeof SheetPrimitive.Content>, 'ref'> & {
   side?: keyof typeof SIDES;
 }) {
+  const { ref, fit } = useFitAboveKeyboard();
   return (
     <SheetPrimitive.Portal>
       <SheetPrimitive.Overlay
@@ -38,13 +46,17 @@ function SheetContent({
         className="fixed inset-0 z-50 bg-black/30 duration-150 data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0"
       />
       <SheetPrimitive.Content
+        ref={ref}
         data-slot="sheet-content"
         className={cn(
           'fixed inset-y-0 z-50 flex h-full w-72 max-w-[85vw] flex-col gap-4 p-4 shadow-lg duration-200 outline-none data-open:animate-in data-closed:animate-out',
+          'data-keyboard-fit:bottom-auto data-keyboard-fit:h-(--keyboard-room)',
           SIDES[side],
           className,
         )}
         {...props}
+        {...fit}
+        style={{ ...style, ...fit?.style }}
       >
         {children}
         <SheetPrimitive.Close

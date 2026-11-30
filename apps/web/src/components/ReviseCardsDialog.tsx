@@ -17,6 +17,7 @@ import {
   tallDialogBodyClassName,
   tallDialogClassName,
   tallDialogFooterClassName,
+  tallDialogHeaderClassName,
 } from '@/lib/utils';
 
 /** A proposed change to one card, with the card as it is. */
@@ -207,7 +208,7 @@ export function ReviseCardsDialog({
         showCloseButton={false}
         onOpenAutoFocus={(e) => e.preventDefault()}
       >
-        <DialogHeader>
+        <DialogHeader className={tallDialogHeaderClassName}>
           <DialogTitle className="text-white">Revise cards</DialogTitle>
           <DialogDescription className="text-white/70">
             Untick the changes you don't want, or edit them first. Nothing

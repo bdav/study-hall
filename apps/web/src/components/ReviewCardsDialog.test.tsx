@@ -1,7 +1,12 @@
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { vi } from 'vitest';
 import { ReviewCardsDialog } from './ReviewCardsDialog';
+import {
+  phoneKeyboard,
+  recordScrollsIntoView,
+  wideScreen,
+} from '@/test-helpers/phoneKeyboard';
 
 const proposals = [
   { front: 'Translate: Good morning', canonicalAnswer: 'Buongiorno' },
@@ -245,6 +250,76 @@ describe('ReviewCardsDialog', () => {
       renderGenerated({ refineError: 'The AI service failed' });
       await user.click(screen.getByRole('button', { name: 'Refine' }));
       expect(screen.getByText('The AI service failed')).toBeVisible();
+    });
+
+    describe("above a phone's keyboard (#144)", () => {
+      let keyboard: ReturnType<typeof phoneKeyboard>;
+      beforeEach(() => {
+        keyboard = phoneKeyboard();
+      });
+      afterEach(() => {
+        keyboard.restore();
+        vi.restoreAllMocks();
+      });
+
+      const dialog = () => screen.getByRole('dialog');
+
+      it('fits the dialog in the room above the keyboard, and brings the Refine field into view as it opens', async () => {
+        const user = userEvent.setup();
+        renderGenerated();
+        await user.click(screen.getByRole('button', { name: 'Refine' }));
+        const scrolls = recordScrollsIntoView();
+
+        keyboard.open(340);
+
+        expect(dialog()).toHaveAttribute('data-keyboard-fit');
+        expect(dialog().style.getPropertyValue('--keyboard-room')).toBe(
+          '340px',
+        );
+        // The field first, which scrolls the dialog, then the dialog, which
+        // scrolls the page to show its title
+        expect(scrolls()).toEqual([
+          {
+            element: screen.getByLabelText('Refinement'),
+            options: { block: 'nearest' },
+          },
+          { element: dialog(), options: { block: 'start' } },
+        ]);
+
+        keyboard.close();
+        expect(dialog()).not.toHaveAttribute('data-keyboard-fit');
+      });
+
+      it('brings a field into view as it takes focus with the keyboard open, and lines up again once Safari stops scrolling', async () => {
+        renderGenerated();
+        keyboard.open(340);
+        const scrolls = recordScrollsIntoView();
+
+        const answer = screen.getByLabelText('Card 2 answer');
+        act(() => answer.focus());
+        expect(scrolls()).toEqual([
+          { element: answer, options: { block: 'nearest' } },
+          { element: dialog(), options: { block: 'start' } },
+        ]);
+
+        keyboard.scroll();
+        await waitFor(() => expect(scrolls()).toHaveLength(4));
+        expect(scrolls()[2].element).toBe(answer);
+        expect(scrolls()[3].element).toBe(dialog());
+      });
+
+      it("leaves a tablet's dialog as it is", async () => {
+        wideScreen();
+        const user = userEvent.setup();
+        renderGenerated();
+        await user.click(screen.getByRole('button', { name: 'Refine' }));
+        const scrolls = recordScrollsIntoView();
+
+        keyboard.open(340);
+
+        expect(dialog()).not.toHaveAttribute('data-keyboard-fit');
+        expect(scrolls()).toEqual([]);
+      });
     });
   });
 });

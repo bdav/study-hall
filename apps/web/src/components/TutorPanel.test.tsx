@@ -1,9 +1,19 @@
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import userEvent from '@testing-library/user-event';
 import { vi } from 'vitest';
 import { TutorPanel } from './TutorPanel';
 import { TooltipProvider } from '@/components/ui/tooltip';
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetTitle,
+} from '@/components/ui/sheet';
+import {
+  phoneKeyboard,
+  recordScrollsIntoView,
+} from '@/test-helpers/phoneKeyboard';
 import { trpc } from '@/lib/trpc';
 
 const mockAsk = vi.fn();
@@ -456,6 +466,81 @@ describe('TutorPanel', () => {
       expect(vi.mocked(trpc.tutor.thread.useQuery).mock.lastCall?.[0]).toEqual({
         lessonId: 'lesson-1',
       });
+    });
+  });
+
+  describe("in its drawer above a phone's keyboard (#144)", () => {
+    let keyboard: ReturnType<typeof phoneKeyboard>;
+    beforeEach(() => {
+      keyboard = phoneKeyboard();
+    });
+    afterEach(() => {
+      keyboard.restore();
+      vi.restoreAllMocks();
+    });
+
+    function renderDrawer() {
+      return renderPanel(
+        <Sheet open>
+          <SheetContent side="right">
+            <SheetTitle>Tutor</SheetTitle>
+            <SheetDescription>Ask about the lesson</SheetDescription>
+            <TutorPanel lessonId="lesson-1" inDrawer />
+          </SheetContent>
+        </Sheet>,
+      );
+    }
+
+    /** The thread's list, given a height of its own, as jsdom has none. */
+    function scrollableMessages(scrollHeight: number) {
+      const list = screen.getByRole('list', { name: 'Messages' });
+      let scrollTop = 0;
+      Object.defineProperty(list, 'scrollHeight', { value: scrollHeight });
+      Object.defineProperty(list, 'scrollTop', {
+        get: () => scrollTop,
+        set: (value: number) => (scrollTop = value),
+      });
+      return list;
+    }
+
+    it('fits the drawer in the room above the keyboard, its latest messages in view', () => {
+      mockThread([
+        { role: 'LEARNER', content: 'What does ciao mean?' },
+        { role: 'TUTOR', content: 'What do you think it means?' },
+      ]);
+      renderDrawer();
+      const list = scrollableMessages(900);
+      const scrolls = recordScrollsIntoView();
+
+      keyboard.open(340);
+
+      const drawer = screen.getByRole('dialog');
+      expect(drawer).toHaveAttribute('data-keyboard-fit');
+      expect(drawer.style.getPropertyValue('--keyboard-room')).toBe('340px');
+      expect(list.scrollTop).toBe(900);
+      expect(scrolls().at(-1)).toEqual({
+        element: drawer,
+        options: { block: 'start' },
+      });
+
+      keyboard.close();
+      expect(drawer).not.toHaveAttribute('data-keyboard-fit');
+    });
+
+    it("brings the message box into view as the keyboard opens for it, then the drawer's header", () => {
+      mockThread([]);
+      renderDrawer();
+      const box = screen.getByLabelText('Message the tutor');
+      // Focused as it's tapped, before the keyboard has opened
+      act(() => box.focus());
+      const scrolls = recordScrollsIntoView();
+
+      keyboard.open(340);
+
+      expect(scrolls()).toEqual([
+        { element: box, options: { block: 'nearest' } },
+        { element: screen.getByRole('dialog'), options: { block: 'start' } },
+      ]);
     });
   });
 });

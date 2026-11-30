@@ -14,7 +14,8 @@ export const glassDialogClassName =
  * (`tallDialogBodyClassName`) scrolls between a fixed header and footer;
  * on phones, where a fixed body would be left a sliver, the whole dialog
  * scrolls instead, its footer pinned to the bottom
- * (`tallDialogFooterClassName`).
+ * (`tallDialogFooterClassName`), or, while the keyboard is open, its header
+ * pinned to the top (`tallDialogHeaderClassName`).
  */
 export const tallDialogClassName =
   'flex max-h-[90dvh] flex-col max-sm:overflow-y-auto sm:max-h-[80vh]';
@@ -29,7 +30,16 @@ export const tallDialogBodyClassName = 'sm:flex-1 sm:overflow-y-auto';
  * if need be) rather than stacked, leaving the body room.
  */
 export const tallDialogFooterClassName =
-  'max-sm:sticky max-sm:bottom-0 max-sm:flex-row max-sm:flex-wrap max-sm:justify-end max-sm:bg-[oklch(0.25_0.08_230)]';
+  'max-sm:sticky max-sm:bottom-0 max-sm:flex-row max-sm:flex-wrap max-sm:justify-end max-sm:bg-[oklch(0.25_0.08_230)] max-sm:group-data-keyboard-fit/dialog:static';
+
+/**
+ * A `tallDialogClassName` dialog's header. While a phone's keyboard is
+ * open, when the dialog is fitted above it (`DialogContent`, #144), it's
+ * pinned to the dialog's top and the footer isn't, so the dialog scrolls
+ * between the title and a field near its bottom, such as Refine's.
+ */
+export const tallDialogHeaderClassName =
+  'max-sm:group-data-keyboard-fit/dialog:sticky max-sm:group-data-keyboard-fit/dialog:top-0 max-sm:group-data-keyboard-fit/dialog:z-10 max-sm:group-data-keyboard-fit/dialog:-mx-4 max-sm:group-data-keyboard-fit/dialog:-mt-4 max-sm:group-data-keyboard-fit/dialog:p-4 max-sm:group-data-keyboard-fit/dialog:pb-2 max-sm:group-data-keyboard-fit/dialog:bg-[oklch(0.25_0.08_230)]';
 
 /** An underlined input on the app's translucent dialogs. */
 /** A boxed field on the glass background, as the course form's are. */

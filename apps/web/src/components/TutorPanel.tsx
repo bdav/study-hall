@@ -10,6 +10,7 @@ import {
 import { ArrowUp, Loader2, SquarePen } from 'lucide-react';
 import type { inferRouterOutputs } from '@trpc/server';
 import type { AppRouter } from 'api/app';
+import { usePhoneKeyboardRoom } from '@/hooks/useKeyboardRoom';
 import { STEADY_QUERY, steadyContent } from '@/lib/steady';
 import { trpc } from '@/lib/trpc';
 import {
@@ -142,13 +143,15 @@ export function TutorPanel({
     onSubmit();
   };
 
-  // Keep the newest message in view as the thread grows
+  // Keep the newest message in view as the thread grows, and as a phone's
+  // keyboard shrinks the drawer (#144)
   const listRef = useRef<HTMLOListElement>(null);
   const messages = thread.data?.messages ?? [];
+  const keyboardRoom = usePhoneKeyboardRoom();
   useLayoutEffect(() => {
     const list = listRef.current;
     if (list) list.scrollTop = list.scrollHeight;
-  }, [messages.length, pending?.message, pending?.reply]);
+  }, [messages.length, pending?.message, pending?.reply, keyboardRoom]);
 
   return (
     <div className="flex h-full min-h-0 flex-col">

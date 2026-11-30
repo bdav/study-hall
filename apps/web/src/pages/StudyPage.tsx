@@ -16,6 +16,7 @@ import { steadyContent } from '@/lib/steady';
 import { trpc } from '@/lib/trpc';
 import { useSwipe } from '@/hooks/useSwipe';
 import { useKeyboardRoom } from '@/hooks/useKeyboardRoom';
+import { lineUpAsViewportSettles } from '@/lib/viewportSettle';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { cardsCount, toFlashcard, type Flashcard } from '@/lib/cards';
 import { Button } from '@/components/ui/button';
@@ -89,14 +90,6 @@ const navRowClasses = 'mt-2 flex justify-between md:contents';
 const ROOM_AROUND_FITTED_CARD = 112;
 /** Less room than this, as in a phone held sideways, and the card isn't fitted. */
 const MIN_FITTED_CARD_HEIGHT = 120;
-/**
- * How long Safari goes on scrolling the page after its keyboard opens or
- * closes, during which the card is lined up again once it stops, and how
- * long it must have stopped for.
- */
-const VIEWPORT_SETTLE_MS = 1000;
-const VIEWPORT_QUIET_MS = 100;
-
 /** Whether a key belongs to a dialog or the card's editor, not the page. */
 function isInDialog(target: EventTarget | null) {
   return (
@@ -1042,27 +1035,7 @@ function StudyScreen({
   useEffect(() => {
     const viewport = window.visualViewport;
     if (!keepsCardInPlace || !viewport) return;
-    let settlesBy = performance.now() + VIEWPORT_SETTLE_MS;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    function schedule() {
-      if (performance.now() > settlesBy) return;
-      clearTimeout(timer);
-      timer = setTimeout(alignCard, VIEWPORT_QUIET_MS);
-    }
-    function onDrag() {
-      settlesBy = 0;
-      clearTimeout(timer);
-    }
-    schedule();
-    viewport.addEventListener('resize', schedule);
-    viewport.addEventListener('scroll', schedule);
-    window.addEventListener('touchmove', onDrag, { passive: true });
-    return () => {
-      viewport.removeEventListener('resize', schedule);
-      viewport.removeEventListener('scroll', schedule);
-      window.removeEventListener('touchmove', onDrag);
-      clearTimeout(timer);
-    };
+    return lineUpAsViewportSettles(viewport, alignCard);
   }, [keepsCardInPlace, isKeyboardOpen, isAnswering, answerFocuses, alignCard]);
   // An answered card keeps the side it shows; an unanswered one has no back
   // outside edit mode

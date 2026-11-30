@@ -32,6 +32,7 @@ import {
   tallDialogBodyClassName,
   tallDialogClassName,
   tallDialogFooterClassName,
+  tallDialogHeaderClassName,
 } from '@/lib/utils';
 
 /**
@@ -194,7 +195,7 @@ export function ImportPreviewDialog({
         showCloseButton={false}
         onOpenAutoFocus={(e) => e.preventDefault()}
       >
-        <DialogHeader>
+        <DialogHeader className={tallDialogHeaderClassName}>
           <DialogTitle className="text-white">Import Preview</DialogTitle>
           <DialogDescription className="text-white/70">
             Review the cards that will be imported. You can edit or remove rows

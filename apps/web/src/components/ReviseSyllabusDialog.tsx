@@ -27,6 +27,7 @@ import {
   tallDialogBodyClassName,
   tallDialogClassName,
   tallDialogFooterClassName,
+  tallDialogHeaderClassName,
 } from '@/lib/utils';
 
 type Lesson = { title: string; objectives: string[] };
@@ -383,7 +384,7 @@ export function ReviseSyllabusDialog({
         showCloseButton={false}
         onOpenAutoFocus={(e) => e.preventDefault()}
       >
-        <DialogHeader>
+        <DialogHeader className={tallDialogHeaderClassName}>
           <DialogTitle className="text-white">Revise syllabus</DialogTitle>
           <DialogDescription className="text-white/70">
             Changes to the lessons you haven&apos;t started. Untick the ones you

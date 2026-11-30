@@ -28,6 +28,7 @@ import {
   tallDialogBodyClassName,
   tallDialogClassName,
   tallDialogFooterClassName,
+  tallDialogHeaderClassName,
 } from '@/lib/utils';
 
 /** A proposed Typed Recall card, as the learner confirms it. */
@@ -143,7 +144,7 @@ export function ReviewCardsDialog({
         showCloseButton={false}
         onOpenAutoFocus={(e) => e.preventDefault()}
       >
-        <DialogHeader>
+        <DialogHeader className={tallDialogHeaderClassName}>
           <DialogTitle className="text-white">{title}</DialogTitle>
           <DialogDescription className="text-white/70">
             Choose the cards to add to the {deckNoun}. You can edit them first.
