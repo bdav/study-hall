@@ -74,7 +74,7 @@ import { anchorLift, fitsCard } from '@/lib/cardAnchor';
 import { type Failure, type KnownState } from '@/lib/studySession';
 
 const answerInputClasses =
-  'h-auto flex-1 rounded-none border-0 border-b-2 border-white/40 bg-transparent py-2 text-center text-3xl font-bold uppercase tracking-wide text-white shadow-none focus-visible:ring-0 md:text-3xl placeholder:text-white/30';
+  'h-auto flex-1 rounded-none border-0 border-b-2 border-white/40 bg-transparent py-2 text-center text-3xl font-bold tracking-wide text-white shadow-none focus-visible:ring-0 md:text-3xl placeholder:text-white/30';
 
 // Below md, in a row under the card, since beside it they'd be off screen
 const navButtonClasses =
@@ -1718,7 +1718,8 @@ function StudyScreen({
                 >
                   Your answer
                 </p>
-                <p className="text-3xl font-bold uppercase tracking-wide text-white">
+                {/* As typed, in its own case */}
+                <p className="text-3xl font-bold tracking-wide text-white">
                   {displayResult.userAnswer ?? "I don't know"}
                 </p>
                 {displayCard && (

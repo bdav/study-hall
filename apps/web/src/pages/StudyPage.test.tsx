@@ -699,6 +699,8 @@ describe('StudyPage', () => {
     expect(answer).toHaveAttribute('autocapitalize', 'none');
     expect(answer).toHaveAttribute('autocorrect', 'off');
     expect(answer).toHaveAttribute('spellcheck', 'false');
+    // In its own case, as typed, rather than drawn in capitals
+    expect(answer).not.toHaveClass('uppercase');
   });
 
   it('shows deck name and start button before studying', () => {
