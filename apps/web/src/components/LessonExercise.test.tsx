@@ -143,6 +143,30 @@ describe('LessonExercise', () => {
     expect(screen.getAllByRole('button', { name: 'Check' })).toHaveLength(1);
   });
 
+  it.each([
+    ['a short answer', shortAnswer, /your answer/i],
+    ['a blank', fillInTheBlank, /fill in the blank/i],
+  ])(
+    'leaves %s as typed, a phone neither capitalising nor correcting it (#147)',
+    (_, exercise, label) => {
+      renderExercise(exercise);
+      const field = screen.getByLabelText(label);
+
+      expect(field).toHaveAttribute('autocapitalize', 'none');
+      expect(field).toHaveAttribute('autocorrect', 'off');
+      expect(field).toHaveAttribute('spellcheck', 'false');
+    },
+  );
+
+  it('lets a phone correct a free-form explanation, written as prose', () => {
+    renderExercise(freeForm);
+    const field = screen.getByLabelText(/your explanation/i);
+
+    expect(field).not.toHaveAttribute('autocapitalize');
+    expect(field).not.toHaveAttribute('autocorrect');
+    expect(field).not.toHaveAttribute('spellcheck');
+  });
+
   it('wraps a long short answer onto more lines rather than scrolling it', () => {
     renderExercise(shortAnswer);
 

@@ -69,6 +69,7 @@ import {
   type StudyDirection,
 } from '@/lib/directions';
 import { GradeCount, GradeMark } from '@/components/GradeMark';
+import { TYPED_ANSWER } from '@/lib/typedAnswer';
 import { anchorLift, fitsCard } from '@/lib/cardAnchor';
 import { type Failure, type KnownState } from '@/lib/studySession';
 
@@ -1662,6 +1663,7 @@ function StudyScreen({
                 onChange={(e) => act.type(e.target.value)}
                 onFocus={() => setAnswerFocuses((count) => count + 1)}
                 autoFocus
+                {...TYPED_ANSWER}
                 className={answerInputClasses}
               />
               <Button
@@ -1863,10 +1865,13 @@ function StudyScreen({
       </StudyStage>
 
       {isTouchScreen && (
+        // Set up as the answer is, as the keyboard it holds is the one
+        // each answer takes over
         <input
           ref={keyboardHoldRef}
           aria-hidden
           tabIndex={-1}
+          {...TYPED_ANSWER}
           data-keyboard-hold
           className="pointer-events-none fixed left-0 top-0 h-px w-px text-base opacity-0"
         />

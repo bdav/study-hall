@@ -10,6 +10,7 @@ import type { AppRouter } from 'api/app';
 import { trpc } from '@/lib/trpc';
 import { exerciseElementId, type PagingView } from '@/lib/lessonSteps';
 import { Input } from '@/components/ui/input';
+import { TYPED_ANSWER } from '@/lib/typedAnswer';
 import { ItemCount } from '@/components/ItemCount';
 
 type Exercise = NonNullable<
@@ -310,6 +311,7 @@ export function LessonExercise({
                 <Input
                   aria-label="Fill in the blank"
                   enterKeyHint="go"
+                  {...TYPED_ANSWER}
                   value={answer}
                   onChange={(e) => setAnswer(e.target.value)}
                   // A blank in the sentence, underlined as a flashcard's answer
@@ -335,6 +337,8 @@ export function LessonExercise({
         ) : exercise.type === 'FREE_FORM_EXPLANATION' ? (
           <>
             <p className="mt-1">{exercise.prompt}</p>
+            {/* Prose, judged for its meaning, where a phone's corrections
+                help, so not a typed answer's field */}
             <textarea
               aria-label="Your explanation"
               value={answer}
@@ -363,6 +367,7 @@ export function LessonExercise({
                   if (canCheck) e.currentTarget.form?.requestSubmit();
                 }}
                 enterKeyHint="go"
+                {...TYPED_ANSWER}
                 className={`field-sizing-content min-w-0 flex-1 resize-none rounded-lg border px-2.5 py-1 pointer-coarse:min-h-touch text-base outline-none max-sm:pr-9 md:text-sm ${glassInputClassName}`}
               />
               {/* On phones, a return arrow in the field's corner, so the

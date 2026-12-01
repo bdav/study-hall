@@ -688,6 +688,19 @@ describe('StudyPage', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('leaves the answer as typed, a phone neither capitalising nor correcting it (#147)', async () => {
+    setupMocksWithStartSession();
+    const user = userEvent.setup();
+    renderStudyPage();
+
+    await user.click(screen.getByRole('button', { name: /test deck/i }));
+    const answer = await screen.findByRole('textbox');
+
+    expect(answer).toHaveAttribute('autocapitalize', 'none');
+    expect(answer).toHaveAttribute('autocorrect', 'off');
+    expect(answer).toHaveAttribute('spellcheck', 'false');
+  });
+
   it('shows deck name and start button before studying', () => {
     setupBasicMocks();
     renderStudyPage();
@@ -4897,6 +4910,16 @@ describe("the card kept in view above a phone's keyboard (#140)", () => {
       );
       return (data: typeof mockSession | null) => act(() => answer?.(data));
     }
+
+    it("holds a keyboard set up as the answer's, neither capitalising nor correcting (#147)", () => {
+      setupBasicMocks();
+      touchScreen();
+      renderStudyPage();
+
+      expect(keyboardHold()).toHaveAttribute('autocapitalize', 'none');
+      expect(keyboardHold()).toHaveAttribute('autocorrect', 'off');
+      expect(keyboardHold()).toHaveAttribute('spellcheck', 'false');
+    });
 
     it("holds the keyboard open in a stand-in field while the start waits for the server, then hands it to the first card's answer", async () => {
       setupMocksWithStartSession();
