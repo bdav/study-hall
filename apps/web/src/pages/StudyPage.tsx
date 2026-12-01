@@ -122,8 +122,8 @@ const flipButtonClasses =
 
 // The main text's class on both faces, which the card's anchor holds at
 // one height (#123); CardStack's anchor assumes its text-3xl, from which a
-// long front steps down to fit (#142). A long word breaks rather than
-// running past the card
+// long front or answer steps down to fit (#142, #149). A long word breaks
+// rather than running past the card
 const cardTextClasses =
   'text-center text-3xl font-bold uppercase tracking-wide text-white break-words';
 
@@ -142,21 +142,17 @@ function CardAnchor({
   asked,
   text,
   fitRoom,
-  keepShape = false,
 }: {
   asked?: string;
   text: string;
   /**
    * Fitted above a phone's keyboard (#140), the most height its card may
    * take: the text steps down a size at a time until it fits (`fitText`).
+   * Otherwise it steps down until the card keeps its 3:2 shape with what's
+   * below the text, as the back's grade, actions and notes are (`fitShape`,
+   * #142, #149).
    */
   fitRoom?: number;
-  /**
-   * Unless fitted above the keyboard, the text steps down a size at a time
-   * until the card keeps its 3:2 shape (`fitShape`, #142). The front's
-   * alone, as the back's answer shares the card with what's below it.
-   */
-  keepShape?: boolean;
 }) {
   const anchorRef = useRef<HTMLDivElement>(null);
   const textRef = useRef<HTMLParagraphElement>(null);
@@ -168,6 +164,12 @@ function CardAnchor({
     const textEl = textRef.current;
     const face = anchor?.closest<HTMLElement>('[data-card-face]');
     if (!anchor || !textEl || !face) return;
+    // What the face holds: the anchor alone on the front, and on the back
+    // the answer's anchor with its grade, actions and notes below it
+    const content =
+      anchor.parentElement && anchor.parentElement !== face
+        ? anchor.parentElement
+        : anchor;
     function place() {
       if (!anchor || !textEl || !face) return;
       const above = askedRef.current
@@ -182,9 +184,18 @@ function CardAnchor({
         fitText(textEl, face, fitRoom);
       } else {
         clearFit(textEl, face);
-        if (keepShape) {
-          fitShape(textEl, face, { liftRoom, lineHeight: anchorLineHeight() });
-        }
+        // From layout offsets, both from the face, so neither the anchor's
+        // lift nor the card's flip changes it; the back's content stays
+        // unpositioned, as it would otherwise be the anchor's offsetParent
+        const below =
+          content.offsetTop +
+          content.offsetHeight -
+          (anchor.offsetTop + anchor.offsetHeight);
+        fitShape(textEl, face, {
+          liftRoom,
+          lineHeight: anchorLineHeight(),
+          below,
+        });
       }
       // The anchor's line, whose middle the anchor line passes through, so
       // text stepped down a size has its middle there too. Fitted above
@@ -208,14 +219,17 @@ function CardAnchor({
     if (typeof ResizeObserver === 'undefined') {
       return () => clearFit(textEl, face);
     }
+    // The content too, as what's below the answer changes as it's acted on,
+    // Mark known's row becoming "Marked known" or retiring's question
     const observer = new ResizeObserver(place);
     observer.observe(textEl);
     observer.observe(face);
+    observer.observe(content);
     return () => {
       observer.disconnect();
       clearFit(textEl, face);
     };
-  }, [fitRoom, keepShape]);
+  }, [fitRoom]);
 
   return (
     <div ref={anchorRef} data-card-anchor className="relative w-full">
@@ -304,16 +318,21 @@ function fitText(textEl: HTMLElement, face: HTMLElement, room: number) {
 }
 
 /**
- * Steps a face's main text down until, lifted onto the anchor line, it
- * ends inside the face's 3:2 shape, its height from its width, as a face
- * that has grown is taller (#142). Text that fits at text-3xl keeps the
- * class's own size; at the smallest, a face that still can't hold it
- * grows. A face not laid out, with no width, is left alone.
+ * Steps a face's main text down until, lifted onto the anchor line, it and
+ * the `below` that follows it end inside the face's 3:2 shape, its height
+ * from its width, as a face that has grown is taller (#142, #149). Text
+ * that fits at text-3xl keeps the class's own size; at the smallest, a face
+ * that still can't hold it grows. A face not laid out, with no width, is
+ * left alone.
  */
 function fitShape(
   textEl: HTMLElement,
   face: HTMLElement,
-  { liftRoom, lineHeight }: { liftRoom: number; lineHeight: number },
+  {
+    liftRoom,
+    lineHeight,
+    below,
+  }: { liftRoom: number; lineHeight: number; below: number },
 ) {
   const width = face.offsetWidth;
   if (!width) return;
@@ -322,6 +341,7 @@ function fitShape(
     height: (width * 2) / 3,
     liftRoom,
     lineHeight,
+    below,
   };
   const fitAt = stepTextDown(textEl, () =>
     fitsCard({ ...shape, textHeight: textEl.offsetHeight }),
@@ -343,7 +363,7 @@ function CardFront({
 }) {
   return (
     <>
-      <CardAnchor text={text} fitRoom={fitRoom} keepShape />
+      <CardAnchor text={text} fitRoom={fitRoom} />
       {onFlip && (
         <button
           onClick={(e) => {
@@ -401,9 +421,12 @@ function CardBack({
     <div className="w-full text-center text-white" data-testid="correct-answer">
       {/* What was asked hangs above the answer, so it never moves it */}
       <CardAnchor asked={card.front} text={card.canonicalAnswer} />
+      {/* A row as tall as its mark, with no line box's gap below it, and
+          the gaps around the action row small, so a short answer's back
+          keeps its 3:2 shape on a 320px phone (#149) */}
       <p
         data-card-part="grade"
-        className="mt-3 py-0.5 text-sm"
+        className="mt-2 flex justify-center text-sm"
         data-testid="result"
       >
         <GradeMark grade={result.recallGrade} />
@@ -412,7 +435,7 @@ function CardBack({
         // The question takes the action row's place, below the answer
         <div
           data-card-part="actions"
-          className="mt-3 flex flex-col items-center gap-2 text-sm text-white/70"
+          className="mt-2 flex flex-col items-center gap-2 text-sm text-white/70"
           onKeyDown={(e) => {
             if (e.key === 'Escape') retiring.keep();
           }}
@@ -448,9 +471,12 @@ function CardBack({
         </div>
       ) : (
         (canAccept || knownState || onMarkKnown || retiring) && (
+          // Into the card's side padding, CardStack's anchored p-8, leaving
+          // 8px of it, so "My answer was correct" and Mark known share one
+          // row on a 320px phone (#149)
           <div
             data-card-part="actions"
-            className="mt-3 flex flex-wrap justify-center gap-x-5 gap-y-1 text-sm text-white/70 pointer-coarse:gap-y-5"
+            className="-mx-6 mt-2 flex flex-wrap justify-center gap-x-5 gap-y-1 text-sm text-white/70 pointer-coarse:gap-y-5"
           >
             {canAccept && (
               <button

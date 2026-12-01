@@ -22,8 +22,14 @@ describe("lifting a study card's main text onto its anchor line", () => {
 describe("whether a study card's main text fits its 3:2 face", () => {
   // A face 358px wide, as on a 390px phone: 239px tall, its anchor's
   // padding (and border) 85px above the text, 33px below it, with 56px
-  // above that the text may be lifted into
-  const phoneFace = { top: 85, bottom: 33, liftRoom: 56, height: 239 };
+  // above that the text may be lifted into, and nothing below the text
+  const phoneFace = {
+    top: 85,
+    bottom: 33,
+    liftRoom: 56,
+    height: 239,
+    below: 0,
+  };
 
   it('fits text that, lifted onto the anchor line, ends above the bottom padding', () => {
     // Seven lines of 24px, lifted the full 56px: it ends 230px down
@@ -52,6 +58,28 @@ describe("whether a study card's main text fits its 3:2 face", () => {
     ).toBe(false);
     expect(
       fitsCard({ ...phoneFace, height: 190, textHeight: 108, lineHeight: 36 }),
+    ).toBe(true);
+  });
+
+  it("counts what shares the face below the text, as the back's grade and actions do (#149)", () => {
+    // Three lines of 36px end 190px down, and 60px below them 250px down
+    expect(
+      fitsCard({
+        ...phoneFace,
+        below: 60,
+        height: 249,
+        textHeight: 108,
+        lineHeight: 36,
+      }),
+    ).toBe(false);
+    expect(
+      fitsCard({
+        ...phoneFace,
+        below: 60,
+        height: 250,
+        textHeight: 108,
+        lineHeight: 36,
+      }),
     ).toBe(true);
   });
 });

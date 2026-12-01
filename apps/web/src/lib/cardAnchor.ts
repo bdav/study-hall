@@ -16,10 +16,12 @@ export function anchorLift({
 }
 
 /**
- * Whether a face's main text, lifted onto the anchor line, ends inside the
- * face's 3:2 `height` (#142), clear of its bottom padding: `top` is the
- * border and padding above the text, `bottom` those below it, `liftRoom`
- * how far it may be lifted into the padding above, and `lineHeight` the
+ * Whether a face's main text, lifted onto the anchor line, and what's below
+ * it end inside the face's 3:2 `height` (#142), clear of its bottom
+ * padding: `top` is the border and padding above the text, `below` what
+ * shares the face below it, as the back's grade, actions and notes do
+ * (#149), `bottom` the padding and border below that, `liftRoom` how far
+ * the text may be lifted into the padding above, and `lineHeight` the
  * anchor's line, whose middle the anchor line passes through.
  */
 export function fitsCard({
@@ -27,6 +29,7 @@ export function fitsCard({
   lineHeight,
   liftRoom,
   top,
+  below,
   bottom,
   height,
 }: {
@@ -34,9 +37,10 @@ export function fitsCard({
   lineHeight: number;
   liftRoom: number;
   top: number;
+  below: number;
   bottom: number;
   height: number;
 }) {
   const lift = anchorLift({ textHeight, lineHeight, room: liftRoom });
-  return top - lift + textHeight + bottom <= height;
+  return top - lift + textHeight + below + bottom <= height;
 }
