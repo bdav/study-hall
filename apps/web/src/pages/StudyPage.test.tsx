@@ -4709,6 +4709,27 @@ describe("the card kept in view above a phone's keyboard (#140)", () => {
     expect(screen.getByRole('textbox')).toBeInTheDocument();
   });
 
+  it("leaves nothing of a graded card capped at the room it was fitted to, so a back taller than that pushes what's below down (#148)", async () => {
+    setupMocksWithStartSession();
+    const phone = phoneViewport();
+    const user = await start();
+    phone.openKeyboard(340);
+    const fitted = cardFace();
+    expect(fitted).toHaveStyle({ maxHeight: '228px' });
+
+    await user.type(screen.getByRole('textbox'), '4');
+    await user.click(screen.getByRole('button', { name: /submit/i }));
+    await screen.findByTestId('result');
+    // Reused as the grid holding both faces
+    expect(fitted.querySelectorAll('[data-card-face]')).toHaveLength(2);
+
+    // The card waiting for its answer is one face; graded, React reuses
+    // that element for the grid holding both faces. On an iPhone it kept
+    // the cap, so a taller back grew over Previous, Next and "Your answer"
+    // (measured: the grid's max-height 299px, its faces 361px)
+    expect(fitted.getAttribute('style') ?? '').not.toContain('max-height');
+  });
+
   it('fits the card the same in a Safari that shrinks the window with the keyboard, as iOS 26 does', async () => {
     setupMocksWithStartSession();
     // An iPhone's numbers from Safari's Web Inspector: 714 tall, 384 with

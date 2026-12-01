@@ -166,10 +166,10 @@ function CardAnchor({
   useLayoutEffect(() => {
     const anchor = anchorRef.current;
     const textEl = textRef.current;
-    const face = anchor?.closest('[data-card-face]');
+    const face = anchor?.closest<HTMLElement>('[data-card-face]');
     if (!anchor || !textEl || !face) return;
     function place() {
-      if (!anchor || !textEl || !(face instanceof HTMLElement)) return;
+      if (!anchor || !textEl || !face) return;
       const above = askedRef.current
         ? askedRef.current.offsetHeight + ASKED_GAP
         : 0;
@@ -181,11 +181,7 @@ function CardAnchor({
       if (fitRoom !== undefined) {
         fitText(textEl, face, fitRoom);
       } else {
-        for (const style of [textEl.style, face.style]) {
-          style.removeProperty('font-size');
-          style.removeProperty('line-height');
-          style.removeProperty('max-height');
-        }
+        clearFit(textEl, face);
         if (keepShape) {
           fitShape(textEl, face, { liftRoom, lineHeight: anchorLineHeight() });
         }
@@ -205,11 +201,20 @@ function CardAnchor({
       anchor.style.marginTop = `${-lift}px`;
     }
     place();
-    if (typeof ResizeObserver === 'undefined') return;
+    // What fitting set comes off the face and text as it lets go of them:
+    // graded, the card's face is reused for the grid holding both faces,
+    // which kept a fitted face's cap and drew a taller back over what's
+    // below (#148)
+    if (typeof ResizeObserver === 'undefined') {
+      return () => clearFit(textEl, face);
+    }
     const observer = new ResizeObserver(place);
     observer.observe(textEl);
     observer.observe(face);
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      clearFit(textEl, face);
+    };
   }, [fitRoom, keepShape]);
 
   return (
@@ -274,6 +279,15 @@ function stepTextDown(textEl: HTMLElement, fits: () => boolean) {
     if (fits()) return fontSize;
   }
   return null;
+}
+
+/** Takes off what fitting a face set: its cap and its text's size. */
+function clearFit(textEl: HTMLElement, face: HTMLElement) {
+  for (const style of [textEl.style, face.style]) {
+    style.removeProperty('font-size');
+    style.removeProperty('line-height');
+    style.removeProperty('max-height');
+  }
 }
 
 /**
