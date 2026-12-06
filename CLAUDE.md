@@ -10,7 +10,7 @@ What the app does, area by area, is in `docs/features.md`; the plans and decisio
 
 ## Implementation Order
 
-**Completed: 23/42 planned issues**
+**Completed: 24/42 planned issues**
 
 When picking the next ticket, work the first unchecked ticket in this list whose blockers are all closed. Check a ticket's box in the commit that closes it, and update the completed count above to match the boxes. The issue's state on GitHub is the truth: when a box disagrees with it, fix the box. Checked tickets are cleared out now and then, last on 2026-11-09, and earlier work is in closed issues and git history.
 
@@ -40,7 +40,7 @@ A line marked "stop and ask" is a design, triage or setup session with the maint
    - [x] #149 Fit a long answer in the study card's 3:2 shape
    - [x] #150 Show the answer the learner matched on the card's back
    - [x] #151 Show the whole Direction Label in Today's Review, whatever the deck's name
-   - [ ] #159 Keep the study card still as the next card's answer takes the keyboard
+   - [x] #159 Keep the study card still as the next card's answer takes the keyboard
    - [ ] #152 Fit a long typed answer in the answer box
    - [ ] #153 Turn the card over by tapping its cut-off front
    - [ ] #154 Keep the study screen clear of Safari's bars on a phone
