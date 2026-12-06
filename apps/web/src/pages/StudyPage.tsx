@@ -131,6 +131,8 @@ const cardTextClasses =
 // it hangs there, so neither crowds the card's top edge or its buttons
 const CARD_TOP_CLEARANCE = 28;
 const ASKED_GAP = 8;
+// And below Today's Review's deck name and Direction Label (#151)
+const HEADER_GAP = 8;
 
 /**
  * A face's main text on the card's anchor line (#123): its middle, not just
@@ -192,6 +194,7 @@ function CardAnchor({
             face.getBoundingClientRect().top
           : null,
         clearance: CARD_TOP_CLEARANCE,
+        gap: HEADER_GAP,
         liftRoom,
       });
       // Its size first, as the lift is measured from it

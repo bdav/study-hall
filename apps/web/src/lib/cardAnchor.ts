@@ -48,21 +48,23 @@ export function fitsCard({
 /**
  * How far to lower a study card's main text, and what's asked above it,
  * below a header drawn over the card's top, Today's Review's deck name and
- * Direction Label (#151): by however far the header reaches past the
- * `clearance` kept above the text, and, under a header, by however far
+ * Direction Label (#151): by however far the header, with a `gap` below
+ * it, reaches past the `clearance` kept above the text, and by however far
  * what's asked would reach into that clearance, with `liftRoom` below
- * zero. `headerBottom` is how far down the face the header ends, none
- * without one.
+ * zero, so neither ever touches the header. `headerBottom` is how far down
+ * the face the header ends, none without one.
  */
 export function headerDrop({
   headerBottom,
   clearance,
+  gap,
   liftRoom,
 }: {
   headerBottom: number | null;
   clearance: number;
+  gap: number;
   liftRoom: number;
 }) {
   if (headerBottom === null) return 0;
-  return Math.max(0, headerBottom - clearance) + Math.max(0, -liftRoom);
+  return Math.max(0, headerBottom + gap - clearance) + Math.max(0, -liftRoom);
 }

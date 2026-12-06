@@ -85,29 +85,24 @@ describe("whether a study card's main text fits its 3:2 face", () => {
 });
 
 describe("lowering a study card's main text below Today's Review's header (#151)", () => {
+  // The band kept clear above the text, and the gap kept below a header
+  const band = { clearance: 28, gap: 8 };
+
   it('lowers nothing without a header', () => {
-    expect(
-      headerDrop({ headerBottom: null, clearance: 28, liftRoom: -12 }),
-    ).toBe(0);
+    expect(headerDrop({ ...band, headerBottom: null, liftRoom: -12 })).toBe(0);
   });
 
-  it('lowers nothing for a header of one line, ending at the clearance kept above the text', () => {
-    expect(headerDrop({ headerBottom: 28, clearance: 28, liftRoom: 36 })).toBe(
-      0,
-    );
+  it('lowers it by the gap below a header of one line, ending at the band kept clear', () => {
+    expect(headerDrop({ ...band, headerBottom: 28, liftRoom: 36 })).toBe(8);
   });
 
-  it('lowers it by however far a taller header reaches past the clearance', () => {
+  it('lowers it by however far a taller header and its gap reach past the band', () => {
     // The deck name and a Direction Label of two lines, at 320px
-    expect(headerDrop({ headerBottom: 60, clearance: 28, liftRoom: 36 })).toBe(
-      32,
-    );
+    expect(headerDrop({ ...band, headerBottom: 60, liftRoom: 36 })).toBe(40);
   });
 
-  it("lowers it too by however far what's asked would reach into the clearance, with no room to lift", () => {
+  it("lowers it too by however far what's asked would reach into the band, with no room to lift", () => {
     // A question of two lines, 12px too tall for the room above the answer
-    expect(headerDrop({ headerBottom: 44, clearance: 28, liftRoom: -12 })).toBe(
-      28,
-    );
+    expect(headerDrop({ ...band, headerBottom: 44, liftRoom: -12 })).toBe(36);
   });
 });

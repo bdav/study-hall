@@ -503,7 +503,8 @@ describe("studying Today's Review", () => {
       // jsdom lays nothing out: the face starts 12px down the card's area,
       // 64px of padding above its text, and the header ends 72px down it,
       // 60px into the face, the deck name and two lines of label, as at
-      // 320px; the 28px band kept clear holds one line
+      // 320px; the 28px band kept clear holds one line, and 8px are kept
+      // below the header
       const real = window.getComputedStyle;
       vi.spyOn(window, 'getComputedStyle').mockImplementation((el, pseudo) => {
         const style = real(el, pseudo);
@@ -531,7 +532,7 @@ describe("studying Today's Review", () => {
       await startLongNamed();
 
       const anchor = screen.getByText('Paris').closest('[data-card-anchor]');
-      expect(anchor).toHaveStyle({ marginTop: '32px' });
+      expect(anchor).toHaveStyle({ marginTop: '40px' });
     });
   });
 
