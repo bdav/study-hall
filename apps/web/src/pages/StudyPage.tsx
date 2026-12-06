@@ -1217,13 +1217,28 @@ function StudyScreen({
    * As an answer is submitted, from its return or a tap, before the field
    * goes once graded: focus would then fall to the page, closing the
    * keyboard. Not as the field goes, as StrictMode detaches a new field's
-   * ref once more after its autofocus, which a phone showed.
+   * ref once more after it takes focus, which a phone showed.
    */
   function handKeyboardToHold() {
     if (keepsKeyboardOpen && document.activeElement?.id === answerId) {
       keyboardHoldRef.current?.focus({ preventScroll: true });
     }
   }
+  /**
+   * Each card's answer takes focus as it comes, as autofocus would, and on
+   * a phone without scrolling to it: Safari scrolled the field into view
+   * above the keyboard as it took over, mid-slide while the outgoing card
+   * still sat above it, past where it lands, and the line-up then snapped
+   * the card back (#159). With a mouse, a field below the fold is still
+   * brought into view. Stable, so it focuses once as the field comes, not
+   * again with every render.
+   */
+  const focusAnswerInPlace = useCallback(
+    (field: HTMLInputElement | null) => {
+      field?.focus({ preventScroll: keepsKeyboardOpen });
+    },
+    [keepsKeyboardOpen],
+  );
   // An answer refused or not saved stays to be answered again, so it takes
   // the keyboard back
   const answerComesBack = isAnswering && (!!cardScreen.refusal || !!error);
@@ -1740,7 +1755,7 @@ function StudyScreen({
                 value={view.answerInput}
                 onChange={(e) => act.type(e.target.value)}
                 onFocus={() => setAnswerFocuses((count) => count + 1)}
-                autoFocus
+                ref={focusAnswerInPlace}
                 {...TYPED_ANSWER}
                 className={answerInputClasses}
               />

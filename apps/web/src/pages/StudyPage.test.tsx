@@ -5069,6 +5069,43 @@ describe("the card kept in view above a phone's keyboard (#140)", () => {
       expect(document.activeElement).toBe(keyboardHold());
     });
 
+    it("focuses the next card's answer without scrolling the page to it (#159)", async () => {
+      // Safari scrolled the field into view as it took focus, mid-slide
+      // while the outgoing card still sat above it, past where it lands,
+      // and the line-up then snapped the card back, as an iPhone's log
+      // showed
+      const user = await startOnPhone();
+      await user.type(answerField(), '4{Enter}');
+      await findResult();
+      const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+
+      await user.keyboard('{Enter}');
+
+      expect(await screen.findByText('Capital of France?')).toBeInTheDocument();
+      await waitFor(() => expect(answerField()).toHaveFocus());
+      const answerFocuses = focus.mock.contexts.flatMap((element, i) =>
+        element === answerField() ? [focus.mock.calls[i][0]] : [],
+      );
+      expect(answerFocuses).not.toHaveLength(0);
+      for (const options of answerFocuses) {
+        expect(options).toEqual({ preventScroll: true });
+      }
+    });
+
+    it('still lets the answer be scrolled into view as it takes focus with a mouse (#159)', async () => {
+      setupMocksWithStartSession();
+      const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+
+      await start();
+      await waitFor(() => expect(answerField()).toHaveFocus());
+
+      const answerFocuses = focus.mock.contexts.flatMap((element, i) =>
+        element === answerField() ? [focus.mock.calls[i][0]] : [],
+      );
+      expect(answerFocuses).toContainEqual({ preventScroll: false });
+      expect(answerFocuses).not.toContainEqual({ preventScroll: true });
+    });
+
     it("hands each card's answer the keyboard in StrictMode, as the dev server renders the page", async () => {
       // Its extra detaching of the new answer's ref once took the keyboard
       // back to the stand-in, as an iPhone's log showed
