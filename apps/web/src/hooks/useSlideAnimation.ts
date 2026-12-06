@@ -3,7 +3,7 @@ import { type Flashcard } from '@/lib/cards';
 import { type GradedAnswer } from '@/lib/recallGrades';
 
 export type CardSnapshot = {
-  card: Pick<Flashcard, 'front' | 'canonicalAnswer'>;
+  card: Pick<Flashcard, 'front' | 'canonicalAnswer' | 'answers'>;
   result: GradedAnswer | null;
   isFlipped: boolean;
   queueLength: number;
@@ -35,7 +35,7 @@ export function useSlideAnimation(
   // Ref to snapshot current display state before navigation.
   // Updated on every render so it's always current when event handlers read it.
   const displayRef = useRef<CardSnapshot>({
-    card: current.card ?? { front: '', canonicalAnswer: '' },
+    card: current.card ?? { front: '', canonicalAnswer: '', answers: [] },
     result: current.result,
     isFlipped: current.isFlipped,
     queueLength: current.queueLength,
@@ -43,7 +43,7 @@ export function useSlideAnimation(
   });
   useEffect(() => {
     displayRef.current = {
-      card: current.card ?? { front: '', canonicalAnswer: '' },
+      card: current.card ?? { front: '', canonicalAnswer: '', answers: [] },
       result: current.result,
       isFlipped: current.isFlipped,
       queueLength: current.queueLength,

@@ -414,13 +414,26 @@ function CardBack({
     result.userAnswer !== null &&
     !editedAfterAnswer;
 
+  // The Canonical Answer the answer matched, one of the card's as asked:
+  // not an answer accepted as another card's front in Reverse (#96), nor
+  // one the card no longer has since an edit. A miss shows the primary
+  const matched = card.answers.find(
+    (answer) => answer.text === result.matchedAnswer,
+  );
+  const shownAnswer = matched?.text ?? card.canonicalAnswer;
+  const matchedNonPrimary = shownAnswer !== card.canonicalAnswer;
+
   const hasNotes =
-    !!result.matchedVariant || result.accentMismatch || editedAfterAnswer;
+    matchedNonPrimary ||
+    !!result.matchedVariant ||
+    result.accentMismatch ||
+    editedAfterAnswer;
 
   return (
     <div className="w-full text-center text-white" data-testid="correct-answer">
-      {/* What was asked hangs above the answer, so it never moves it */}
-      <CardAnchor asked={card.front} text={card.canonicalAnswer} />
+      {/* What was asked hangs above the answer, so it never moves it. The
+          answer the learner matched, so the card shows what they gave (#150) */}
+      <CardAnchor asked={card.front} text={shownAnswer} />
       {/* A row as tall as its mark, with no line box's gap below it, and
           the gaps around the action row small, so a short answer's back
           keeps its 3:2 shape on a 320px phone (#149) */}
@@ -541,6 +554,11 @@ function CardBack({
       )}
       {hasNotes && (
         <div data-card-part="notes" className="text-sm text-white/70">
+          {matchedNonPrimary && (
+            <p className="mt-2" data-testid="answer-note">
+              Matched “{shownAnswer}”, one of the card’s answers.
+            </p>
+          )}
           {result.matchedVariant && (
             <p className="mt-2" data-testid="variant-note">
               Matched the accepted variant “{result.matchedVariant}”.
@@ -679,34 +697,6 @@ function TitleCardDetails({
         </p>
       )}
     </>
-  );
-}
-
-/**
- * Below the learner's answer: which of the card's Canonical Answers it
- * matched, when that wasn't the primary shown on the card. An answer
- * accepted as the front of another card sharing this one's answer, in
- * Reverse, shows as any accepted answer does (#96).
- */
-function AnswerNotes({
-  card,
-  result,
-}: {
-  card: Flashcard;
-  result: { matchedAnswer: string | null; otherFront: string | null };
-}) {
-  const primary = card.answers[0]?.text;
-  if (
-    result.otherFront ||
-    result.matchedAnswer === null ||
-    result.matchedAnswer === primary
-  ) {
-    return null;
-  }
-  return (
-    <p className="mt-2 text-sm text-white/70" data-testid="answer-notes">
-      Matched “{result.matchedAnswer}”, one of the card’s answers.
-    </p>
   );
 }
 
@@ -1763,16 +1753,13 @@ function StudyScreen({
                   {displayResult.userAnswer ?? "I don't know"}
                 </p>
                 {displayCard && (
-                  <>
-                    <AnswerNotes card={displayCard} result={displayResult} />
-                    <CardAnswersSummary
-                      card={displayCard}
-                      onOpen={() => startEditing(true)}
-                      caption="Accepted answers"
-                      disabled={isEditing}
-                      className="mx-auto max-w-md text-center"
-                    />
-                  </>
+                  <CardAnswersSummary
+                    card={displayCard}
+                    onOpen={() => startEditing(true)}
+                    caption="Accepted answers"
+                    disabled={isEditing}
+                    className="mx-auto max-w-md text-center"
+                  />
                 )}
                 {isChoosingAnswer && displayCard && (
                   <div

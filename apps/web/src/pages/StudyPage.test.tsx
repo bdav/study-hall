@@ -1619,7 +1619,13 @@ describe('StudyPage', () => {
       return user;
     }
 
-    it('lists the other answers below yours and says which one you matched', async () => {
+    /** The main answer on the graded card's back. */
+    const backAnswer = () =>
+      screen
+        .getByTestId('correct-answer')
+        .querySelector('[data-card-part="text"]');
+
+    it('shows the answer you matched on the back, saying in the card that it was one of its answers (#150)', async () => {
       const user = await startWithTwoAnswers({
         recallGrade: 'NAILED',
         matchedAnswer: 'IV',
@@ -1627,17 +1633,21 @@ describe('StudyPage', () => {
 
       await user.type(screen.getByRole('textbox'), 'iv{Enter}');
 
-      const notes = await screen.findByTestId('answer-notes');
-      expect(notes).toHaveTextContent(
+      await findResult();
+      expect(backAnswer()).toHaveTextContent(/^IV$/);
+      const note = within(screen.getByTestId('correct-answer')).getByTestId(
+        'answer-note',
+      );
+      expect(note).toHaveTextContent(
         'Matched “IV”, one of the card’s answers.',
       );
+      expect(screen.getAllByText(/one of the card’s answers/)).toHaveLength(1);
       expect(
         screen.getByRole('button', { name: 'Answers of What is 2+2?' }),
       ).toHaveTextContent('4, IV');
-      expect(screen.getByTestId('correct-answer')).toHaveTextContent('4');
     });
 
-    it("doesn't call out a match with the primary answer", async () => {
+    it("shows the primary answer, and doesn't call out a match with it", async () => {
       const user = await startWithTwoAnswers({
         recallGrade: 'NAILED',
         matchedAnswer: '4',
@@ -1646,6 +1656,20 @@ describe('StudyPage', () => {
       await user.type(screen.getByRole('textbox'), '4{Enter}');
 
       await findResult();
+      expect(backAnswer()).toHaveTextContent(/^4$/);
+      expect(screen.queryByText(/matched/i)).not.toBeInTheDocument();
+    });
+
+    it('shows the primary answer on a miss', async () => {
+      const user = await startWithTwoAnswers({
+        recallGrade: 'MISSED',
+        matchedAnswer: null,
+      });
+
+      await user.type(screen.getByRole('textbox'), 'quattro{Enter}');
+
+      await findResult();
+      expect(backAnswer()).toHaveTextContent(/^4$/);
       expect(screen.queryByText(/matched/i)).not.toBeInTheDocument();
     });
 
@@ -3761,8 +3785,12 @@ describe('a reversible deck (#82)', () => {
         'Four, spelled out{Enter}',
       );
 
-      expect(await screen.findByTestId('correct-answer')).toBeInTheDocument();
-      expect(screen.queryByTestId('answer-notes')).toBeNull();
+      // This card's front, not the other's, and nothing said of it
+      const back = await screen.findByTestId('correct-answer');
+      expect(back.querySelector('[data-card-part="text"]')).toHaveTextContent(
+        /^What is 2\+2\?$/,
+      );
+      expect(screen.queryByText(/matched/i)).toBeNull();
     });
   });
 
