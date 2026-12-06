@@ -44,3 +44,25 @@ export function fitsCard({
   const lift = anchorLift({ textHeight, lineHeight, room: liftRoom });
   return top - lift + textHeight + below + bottom <= height;
 }
+
+/**
+ * How far to lower a study card's main text, and what's asked above it,
+ * below a header drawn over the card's top, Today's Review's deck name and
+ * Direction Label (#151): by however far the header reaches past the
+ * `clearance` kept above the text, and, under a header, by however far
+ * what's asked would reach into that clearance, with `liftRoom` below
+ * zero. `headerBottom` is how far down the face the header ends, none
+ * without one.
+ */
+export function headerDrop({
+  headerBottom,
+  clearance,
+  liftRoom,
+}: {
+  headerBottom: number | null;
+  clearance: number;
+  liftRoom: number;
+}) {
+  if (headerBottom === null) return 0;
+  return Math.max(0, headerBottom - clearance) + Math.max(0, -liftRoom);
+}

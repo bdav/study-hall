@@ -2,8 +2,15 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { type Flashcard } from '@/lib/cards';
 import { type GradedAnswer } from '@/lib/recallGrades';
 
+/**
+ * In Today's Review, the deck a card is from and, on a Reversible Deck, the
+ * Direction Label it's asked by, drawn over the card's top (#151).
+ */
+export type CardHeader = { deckName: string; label: string | null };
+
 export type CardSnapshot = {
   card: Pick<Flashcard, 'front' | 'canonicalAnswer' | 'answers'>;
+  header: CardHeader | null;
   result: GradedAnswer | null;
   isFlipped: boolean;
   queueLength: number;
@@ -12,6 +19,7 @@ export type CardSnapshot = {
 
 type CurrentDisplay = {
   card: CardSnapshot['card'] | null;
+  header: CardHeader | null;
   result: CardSnapshot['result'];
   isFlipped: boolean;
   queueLength: number;
@@ -36,6 +44,7 @@ export function useSlideAnimation(
   // Updated on every render so it's always current when event handlers read it.
   const displayRef = useRef<CardSnapshot>({
     card: current.card ?? { front: '', canonicalAnswer: '', answers: [] },
+    header: current.header,
     result: current.result,
     isFlipped: current.isFlipped,
     queueLength: current.queueLength,
@@ -44,6 +53,7 @@ export function useSlideAnimation(
   useEffect(() => {
     displayRef.current = {
       card: current.card ?? { front: '', canonicalAnswer: '', answers: [] },
+      header: current.header,
       result: current.result,
       isFlipped: current.isFlipped,
       queueLength: current.queueLength,

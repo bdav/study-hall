@@ -70,7 +70,7 @@ import {
 } from '@/lib/directions';
 import { GradeCount, GradeMark } from '@/components/GradeMark';
 import { TYPED_ANSWER } from '@/lib/typedAnswer';
-import { anchorLift, fitsCard } from '@/lib/cardAnchor';
+import { anchorLift, fitsCard, headerDrop } from '@/lib/cardAnchor';
 import { type Failure, type KnownState } from '@/lib/studySession';
 
 const answerInputClasses =
@@ -170,6 +170,10 @@ function CardAnchor({
       anchor.parentElement && anchor.parentElement !== face
         ? anchor.parentElement
         : anchor;
+    // Today's Review's deck name and Direction Label over the card's top
+    const header = face
+      .closest('[data-study-card]')
+      ?.querySelector<HTMLElement>('[data-card-header]');
     function place() {
       if (!anchor || !textEl || !face) return;
       const above = askedRef.current
@@ -179,9 +183,20 @@ function CardAnchor({
         (parseFloat(getComputedStyle(face).paddingTop) || 0) -
         above -
         CARD_TOP_CLEARANCE;
+      // Below a header taller than the band kept clear, from rects, as the
+      // header isn't in the face; the slide and the flip at rest move
+      // neither up nor down
+      const drop = headerDrop({
+        headerBottom: header
+          ? header.getBoundingClientRect().bottom -
+            face.getBoundingClientRect().top
+          : null,
+        clearance: CARD_TOP_CLEARANCE,
+        liftRoom,
+      });
       // Its size first, as the lift is measured from it
       if (fitRoom !== undefined) {
-        fitText(textEl, face, fitRoom);
+        fitText(textEl, face, fitRoom, drop);
       } else {
         clearFit(textEl, face);
         // From layout offsets, both from the face, so neither the anchor's
@@ -195,6 +210,7 @@ function CardAnchor({
           liftRoom,
           lineHeight: anchorLineHeight(),
           below,
+          drop,
         });
       }
       // The anchor's line, whose middle the anchor line passes through, so
@@ -209,7 +225,7 @@ function CardAnchor({
         lineHeight,
         room: liftRoom,
       });
-      anchor.style.marginTop = `${-lift}px`;
+      anchor.style.marginTop = `${drop - lift}px`;
     }
     place();
     // What fitting set comes off the face and text as it lets go of them:
@@ -225,6 +241,7 @@ function CardAnchor({
     observer.observe(textEl);
     observer.observe(face);
     observer.observe(content);
+    if (header) observer.observe(header);
     return () => {
       observer.disconnect();
       clearFit(textEl, face);
@@ -306,24 +323,35 @@ function clearFit(textEl: HTMLElement, face: HTMLElement) {
 
 /**
  * Caps a fitted card's face to `room` and steps its main text down until
- * it fits inside the face's padding. At the smallest, a face that still
- * can't hold it grows rather than let it spill.
+ * it fits inside the face's padding, lowered by `drop` below a header. At
+ * the smallest, a face that still can't hold it grows rather than let it
+ * spill.
  */
-function fitText(textEl: HTMLElement, face: HTMLElement, room: number) {
+function fitText(
+  textEl: HTMLElement,
+  face: HTMLElement,
+  room: number,
+  drop: number,
+) {
   face.style.maxHeight = `${room}px`;
   const { top, bottom } = faceInsets(face);
-  if (!stepTextDown(textEl, () => textEl.offsetHeight <= room - top - bottom)) {
+  if (
+    !stepTextDown(
+      textEl,
+      () => textEl.offsetHeight <= room - top - drop - bottom,
+    )
+  ) {
     face.style.removeProperty('max-height');
   }
 }
 
 /**
- * Steps a face's main text down until, lifted onto the anchor line, it and
- * the `below` that follows it end inside the face's 3:2 shape, its height
- * from its width, as a face that has grown is taller (#142, #149). Text
- * that fits at text-3xl keeps the class's own size; at the smallest, a face
- * that still can't hold it grows. A face not laid out, with no width, is
- * left alone.
+ * Steps a face's main text down until, lifted onto the anchor line, or
+ * lowered by `drop` below a header (#151), it and the `below` that follows
+ * it end inside the face's 3:2 shape, its height from its width, as a face
+ * that has grown is taller (#142, #149). Text that fits at text-3xl keeps
+ * the class's own size; at the smallest, a face that still can't hold it
+ * grows. A face not laid out, with no width, is left alone.
  */
 function fitShape(
   textEl: HTMLElement,
@@ -332,12 +360,15 @@ function fitShape(
     liftRoom,
     lineHeight,
     below,
-  }: { liftRoom: number; lineHeight: number; below: number },
+    drop,
+  }: { liftRoom: number; lineHeight: number; below: number; drop: number },
 ) {
   const width = face.offsetWidth;
   if (!width) return;
+  const insets = faceInsets(face);
   const shape = {
-    ...faceInsets(face),
+    ...insets,
+    top: insets.top + drop,
     height: (width * 2) / 3,
     liftRoom,
     lineHeight,
@@ -960,6 +991,13 @@ function StudyScreen({
   // labels its directions go by
   const itemDeck = review && studiedItem ? deckOf(studiedItem.deckId) : null;
   const itemLabels = review ? (itemDeck?.labels ?? undefined) : labels;
+  const cardHeader =
+    itemDeck && studiedItem
+      ? {
+          deckName: itemDeck.name,
+          label: itemDeck.labels?.[studiedItem.direction] ?? null,
+        }
+      : null;
   // The card on screen as it's asked in its item's direction: in Reverse,
   // its primary answer asking for its front (ADR-0011). Edits go to the card
   // itself
@@ -991,6 +1029,7 @@ function StudyScreen({
   } = useSlideAnimation(
     {
       card: displayCard ?? null,
+      header: cardHeader,
       result: displayResult,
       isFlipped,
       queueLength: remainingCount,
@@ -1436,6 +1475,7 @@ function StudyScreen({
   // frozen snapshot during slide animations, avoiding JSX duplication.
   const renderStudyCard = ({
     card,
+    header,
     result,
     isFlipped: flipped,
     queueLength,
@@ -1457,34 +1497,49 @@ function StudyScreen({
     knownState?: KnownState;
     retiring?: RetireOffer;
   }) => (
-    <CardStack
-      anchored
-      fitted={cardFitRoom !== undefined}
-      queueLength={queueLength}
-      progress={cardProgress}
-      isFlipped={result ? flipped : undefined}
-      backChildren={
-        result ? (
-          <CardBack
-            card={card}
-            result={result}
-            editedAfterAnswer={editedAfterAnswer}
-            onFlip={onFlip}
-            onAcceptAnswer={onAcceptAnswer}
-            isAcceptingAnswer={isAcceptingAnswer}
-            onMarkKnown={onMarkKnown}
-            knownState={knownState}
-            retiring={retiring}
-          />
-        ) : undefined
-      }
-    >
-      <CardFront
-        text={card.front}
-        onFlip={result && !flipped ? onFlip : undefined}
-        fitRoom={cardFitRoom}
-      />
-    </CardStack>
+    // Its header goes with it, so a card sliding out keeps its own (#151)
+    <div data-study-card className="relative">
+      <CardStack
+        anchored
+        fitted={cardFitRoom !== undefined}
+        queueLength={queueLength}
+        progress={cardProgress}
+        isFlipped={result ? flipped : undefined}
+        backChildren={
+          result ? (
+            <CardBack
+              card={card}
+              result={result}
+              editedAfterAnswer={editedAfterAnswer}
+              onFlip={onFlip}
+              onAcceptAnswer={onAcceptAnswer}
+              isAcceptingAnswer={isAcceptingAnswer}
+              onMarkKnown={onMarkKnown}
+              knownState={knownState}
+              retiring={retiring}
+            />
+          ) : undefined
+        }
+      >
+        <CardFront
+          text={card.front}
+          onFlip={result && !flipped ? onFlip : undefined}
+          fitRoom={cardFitRoom}
+        />
+      </CardStack>
+      {/* Which deck the card is from, cut to a line, and which way it's
+          asked on a Reversible Deck, whole on its own lines, which lower
+          the card's text (#151) */}
+      {header && (
+        <div
+          data-card-header
+          className="pointer-events-none absolute inset-x-12 top-6 z-10 text-center text-xs text-white/50"
+        >
+          <p className="truncate">{header.deckName}</p>
+          {header.label && <p className="break-words">{header.label}</p>}
+        </div>
+      )}
+    </div>
   );
 
   // The card on screen: the one in play, or one answered earlier, as asked
@@ -1519,6 +1574,7 @@ function StudyScreen({
     ) : (
       renderStudyCard({
         card,
+        header: cardHeader,
         result: displayResult,
         isFlipped,
         queueLength: remainingCount,
@@ -1610,17 +1666,6 @@ function StudyScreen({
               </CardStack>
             </div>
           ) : null}
-
-          {/* In Today's Review, which deck the card is from, and which way
-              it's asked on a Reversible Deck */}
-          {itemDeck && !isEditing && (
-            <p className="pointer-events-none absolute inset-x-12 top-6 z-10 truncate text-center text-xs text-white/50">
-              {itemDeck.name}
-              {itemDeck.labels &&
-                studiedItem &&
-                ` · ${itemDeck.labels[studiedItem.direction]}`}
-            </p>
-          )}
 
           {/* Part of the editor, so Enter toggles it rather than moving on */}
           {/* Gone in edit mode, which Cancel or Save ends */}

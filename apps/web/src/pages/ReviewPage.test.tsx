@@ -169,10 +169,13 @@ function mockReview({
   previewed = preview,
   unfinished = null,
   continueLearning = [],
+  started = review,
 }: {
   decks?: ReviewDeck[];
   previewed?: typeof preview;
   unfinished?: typeof review | null;
+  /** The review starting one begins. */
+  started?: typeof review;
   continueLearning?: Today['continueLearning'];
 } = {}) {
   vi.mocked(trpc.today.get.useQuery).mockReturnValue({
@@ -201,7 +204,9 @@ function mockReview({
   vi.mocked(trpc.study.startReview.useMutation).mockImplementation(((opts?: {
     onSuccess?: (data: typeof review) => void;
   }) => ({
-    mutate: mockStartReview.mockImplementation(() => opts?.onSuccess?.(review)),
+    mutate: mockStartReview.mockImplementation(() =>
+      opts?.onSuccess?.(started),
+    ),
   })) as unknown as typeof trpc.study.startReview.useMutation);
 }
 
@@ -411,7 +416,123 @@ describe("studying Today's Review", () => {
     });
     // Reverse asks for the front, showing the city
     expect(await screen.findByText('Paris')).toBeInTheDocument();
-    expect(screen.getByText('Capitals · City → country')).toBeInTheDocument();
+    expect(screen.getByText('Capitals')).toBeInTheDocument();
+    expect(screen.getByText('City → country')).toBeInTheDocument();
+  });
+
+  it('slides each card out with its own deck and label, as the next comes in with its own (#151)', async () => {
+    mockReview();
+    vi.mocked(trpc.study.submitAnswer.useMutation).mockReturnValue({
+      mutateAsync: vi.fn((args) =>
+        Promise.resolve({
+          id: 'attempt-1',
+          userAnswer: args.userAnswer,
+          recallGrade: 'NAILED',
+          accentMismatch: false,
+          matchedAnswer: 'France',
+          matchedVariant: null,
+          otherFront: null,
+        }),
+      ),
+    } as unknown as ReturnType<typeof trpc.study.submitAnswer.useMutation>);
+    const user = userEvent.setup();
+    renderReview();
+    await user.click(titleCard());
+    await user.type(await screen.findByRole('textbox'), 'France{Enter}');
+    await screen.findByTestId('result');
+
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+
+    // Mid-slide, the card going still carries its header
+    const going = screen
+      .getByText('City → country')
+      .closest('[data-study-card]');
+    expect(going).toHaveTextContent('Paris');
+    const coming = (await screen.findByText('Cane')).closest(
+      '[data-study-card]',
+    );
+    expect(coming).toHaveTextContent('Italian');
+    expect(coming).not.toHaveTextContent('Capitals');
+  });
+
+  describe('a long deck name with its Direction Label (#151)', () => {
+    const deckName = 'Phone Check Both Ways: Italian everyday phrases';
+    const label = 'From the English meaning back to Italian';
+
+    /** Starts a review whose first card's deck has a long name and label. */
+    async function startLongNamed() {
+      const [first, ...rest] = review.items;
+      const longNamed = {
+        ...review,
+        items: [
+          {
+            ...first,
+            card: {
+              ...first.card,
+              deck: { ...first.card.deck, name: deckName, reverseLabel: label },
+            },
+          },
+          ...rest,
+        ],
+      };
+      mockReview({ started: longNamed });
+      const user = userEvent.setup();
+      renderReview();
+      await user.click(titleCard());
+      await screen.findByText('Paris');
+    }
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    it('shows the whole label on a line of its own, cutting the deck name instead', async () => {
+      await startLongNamed();
+
+      const name = screen.getByText(deckName);
+      const shownLabel = screen.getByText(label);
+      expect(name).toHaveClass('truncate');
+      expect(shownLabel).not.toHaveClass('truncate');
+      expect(shownLabel).not.toBe(name);
+      expect(shownLabel.closest('[data-card-header]')).toBe(
+        name.closest('[data-card-header]'),
+      );
+    });
+
+    it("lowers the card's text by however far the label's lines reach past the band kept clear above it", async () => {
+      // jsdom lays nothing out: the face starts 12px down the card's area,
+      // 64px of padding above its text, and the header ends 72px down it,
+      // 60px into the face, the deck name and two lines of label, as at
+      // 320px; the 28px band kept clear holds one line
+      const real = window.getComputedStyle;
+      vi.spyOn(window, 'getComputedStyle').mockImplementation((el, pseudo) => {
+        const style = real(el, pseudo);
+        if (!el.hasAttribute('data-card-face')) return style;
+        return new Proxy(style, {
+          get: (target, key) =>
+            key === 'paddingTop'
+              ? '64px'
+              : (Reflect.get(target, key) as unknown),
+        });
+      });
+      const realRect = Element.prototype.getBoundingClientRect;
+      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(
+        function (this: Element) {
+          if (this.hasAttribute('data-card-header')) {
+            return { top: 24, bottom: 72 } as DOMRect;
+          }
+          if (this.hasAttribute('data-card-face')) {
+            return { top: 12, bottom: 252 } as DOMRect;
+          }
+          return realRect.call(this);
+        },
+      );
+
+      await startLongNamed();
+
+      const anchor = screen.getByText('Paris').closest('[data-card-anchor]');
+      expect(anchor).toHaveStyle({ marginTop: '32px' });
+    });
   });
 
   /** Starts a review and finishes it at once, to its summary. */
